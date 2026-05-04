@@ -1,0 +1,2427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>C2 Memory Module — Fusion Edition</title>
+    <script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #0a0a1a;
+            color: #e0e0e0;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #2a2a4a;
+            height: 56px;
+        }
+        .header h1 {
+            font-size: 18px;
+            background: linear-gradient(90deg, #4ECDC4, #44B39D);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .header .stats {
+            display: flex;
+            gap: 20px;
+            font-size: 13px;
+        }
+        .header .stats span { color: #888; }
+        .header .stats .value { color: #4ECDC4; font-weight: 600; }
+
+        .main {
+            display: flex;
+            height: calc(100vh - 56px);
+        }
+
+        .sidebar {
+            width: 340px;
+            background: #12122a;
+            border-right: 1px solid #2a2a4a;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .input-section {
+            padding: 16px;
+            border-bottom: 1px solid #2a2a4a;
+        }
+        .input-section h3 {
+            font-size: 13px;
+            color: #888;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        textarea {
+            background: #1a1a3e;
+            border: 1px solid #2a2a5a;
+            border-radius: 8px;
+            color: #e0e0e0;
+            padding: 10px;
+            font-size: 13px;
+            resize: none;
+            height: 70px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        textarea:focus { border-color: #4ECDC4; }
+        select {
+            background: #1a1a3e;
+            border: 1px solid #2a2a5a;
+            border-radius: 6px;
+            color: #e0e0e0;
+            padding: 8px;
+            font-size: 13px;
+            outline: none;
+        }
+        .btn-row { display: flex; gap: 8px; }
+        button {
+            flex: 1;
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: none;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #4ECDC4, #44B39D);
+            color: #0a0a1a;
+        }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(78,205,196,0.3); }
+        .btn-secondary {
+            background: #2a2a5a;
+            color: #e0e0e0;
+        }
+        .btn-secondary:hover { background: #3a3a6a; }
+        .btn-danger {
+            background: #FF6B6B;
+            color: white;
+        }
+        .btn-danger:hover { background: #ff5252; }
+
+        .search-section {
+            padding: 16px;
+            border-bottom: 1px solid #2a2a4a;
+        }
+        .search-row {
+            display: flex;
+            gap: 8px;
+        }
+        .search-row input {
+            flex: 1;
+            background: #1a1a3e;
+            border: 1px solid #2a2a5a;
+            border-radius: 6px;
+            color: #e0e0e0;
+            padding: 8px 10px;
+            font-size: 13px;
+            outline: none;
+        }
+        .search-row input:focus { border-color: #4ECDC4; }
+
+        .memory-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+        }
+        .memory-list h3 {
+            font-size: 13px;
+            color: #888;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .memory-item {
+            background: #1a1a3e;
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            border-left: 3px solid;
+            position: relative;
+            transition: all 0.2s;
+        }
+        .memory-item:hover { background: #22224a; }
+        .memory-item.episodic { border-color: #FF6B6B; }
+        .memory-item.semantic { border-color: #4ECDC4; }
+        .memory-item.multimodal { border-color: #FFE66D; }
+        .memory-item .content {
+            font-size: 13px;
+            line-height: 1.5;
+            margin-bottom: 6px;
+        }
+        .memory-item .meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .memory-item .meta .layer-tag {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: 500;
+        }
+        .memory-item .meta .layer-tag.episodic { background: rgba(255,107,107,0.15); color: #FF6B6B; }
+        .memory-item .meta .layer-tag.semantic { background: rgba(78,205,196,0.15); color: #4ECDC4; }
+        .memory-item .meta .layer-tag.multimodal { background: rgba(255,230,109,0.15); color: #FFE66D; }
+        .memory-item .meta .time { font-size: 11px; color: #666; }
+        .memory-item .delete-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: none;
+            border: none;
+            color: #666;
+            cursor: pointer;
+            font-size: 14px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            flex: none;
+        }
+        .memory-item .delete-btn:hover { color: #FF6B6B; background: rgba(255,107,107,0.1); }
+
+        .right-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .tab-bar {
+            display: flex;
+            background: #12122a;
+            border-bottom: 1px solid #2a2a4a;
+            padding: 0 16px;
+        }
+        .tab-btn {
+            padding: 10px 20px;
+            background: none;
+            border: none;
+            color: #888;
+            font-size: 13px;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+            flex: none;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+        .tab-btn:hover { color: #e0e0e0; }
+        .tab-btn.active {
+            color: #4ECDC4;
+            border-bottom-color: #4ECDC4;
+        }
+
+        .tab-content {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+        .tab-pane {
+            display: none;
+            position: absolute;
+            inset: 0;
+            overflow-y: auto;
+        }
+        .tab-pane.active {
+            display: block;
+        }
+
+        .graph-container {
+            position: absolute;
+            inset: 0;
+        }
+        #graph {
+            width: 100%;
+            height: 100%;
+            background: #0a0a1a;
+        }
+
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(10,10,30,0.95);
+            border: 1px solid #3a3a5a;
+            border-radius: 12px;
+            padding: 16px 20px;
+            z-index: 10;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .legend h4 { font-size: 13px; color: #ccc; margin: 10px 0 6px 0; font-weight: 700; letter-spacing: 0.5px; border-bottom: 1px solid #2a2a4a; padding-bottom: 4px; }
+        .legend h4:first-child { margin-top: 0; }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 5px;
+            font-size: 12px;
+            color: #bbb;
+        }
+        .legend-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            border: 2px solid rgba(255,255,255,0.15);
+        }
+        .legend-line {
+            width: 22px;
+            height: 3px;
+            flex-shrink: 0;
+            border-radius: 2px;
+        }
+
+        .toolbar {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            display: flex;
+            gap: 8px;
+            z-index: 10;
+        }
+        .toolbar button {
+            background: rgba(18,18,42,0.9);
+            border: 1px solid #2a2a4a;
+            color: #e0e0e0;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 12px;
+            cursor: pointer;
+            flex: none;
+        }
+        .toolbar button:hover { border-color: #4ECDC4; }
+
+        .search-results {
+            background: #1a1a3e;
+            border: 1px solid #2a2a5a;
+            border-radius: 8px;
+            margin-top: 8px;
+            max-height: 200px;
+            overflow-y: auto;
+            display: none;
+        }
+        .search-results.active { display: block; }
+        .search-result-item {
+            padding: 8px 12px;
+            border-bottom: 1px solid #2a2a4a;
+            font-size: 13px;
+        }
+        .search-result-item:last-child { border-bottom: none; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #2a2a5a; border-radius: 3px; }
+
+        .toast {
+            position: fixed;
+            top: 70px;
+            right: 20px;
+            background: #4ECDC4;
+            color: #0a0a1a;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            z-index: 1000;
+            opacity: 0;
+            transform: translateY(-10px);
+            transition: all 0.3s;
+        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+
+        .panel-section {
+            padding: 24px;
+        }
+        .panel-section h2 {
+            font-size: 18px;
+            margin-bottom: 16px;
+            color: #e0e0e0;
+        }
+        .panel-section h3 {
+            font-size: 14px;
+            color: #888;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .emotion-input-area {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .emotion-input-area textarea {
+            flex: 1;
+            height: 60px;
+        }
+
+        .emotion-result {
+            background: #1a1a3e;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #2a2a5a;
+        }
+        .emotion-label-display {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+        .emotion-meter {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .emotion-meter .label {
+            font-size: 13px;
+            color: #888;
+            width: 60px;
+            flex: none;
+        }
+        .emotion-meter .bar-bg {
+            flex: 1;
+            height: 8px;
+            background: #2a2a5a;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .emotion-meter .bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+        .emotion-meter .value {
+            font-size: 13px;
+            color: #e0e0e0;
+            width: 40px;
+            text-align: right;
+            flex: none;
+        }
+        .emotion-placeholder {
+            color: #666;
+            font-size: 14px;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .profile-card {
+            background: #1a1a3e;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #2a2a5a;
+            margin-bottom: 16px;
+        }
+        .profile-card h4 {
+            font-size: 14px;
+            color: #4ECDC4;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .profile-field {
+            display: flex;
+            align-items: baseline;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+        .profile-field .key {
+            color: #888;
+            width: 80px;
+            flex: none;
+        }
+        .profile-field .val {
+            color: #e0e0e0;
+        }
+        .profile-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .profile-tag {
+            background: rgba(78,205,196,0.12);
+            color: #4ECDC4;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+        .profile-tag.interest {
+            background: rgba(255,230,109,0.12);
+            color: #FFE66D;
+        }
+        .profile-tag.emotion {
+            background: rgba(255,107,107,0.12);
+            color: #FF6B6B;
+        }
+        .profile-tag.behavior {
+            background: rgba(168,230,207,0.12);
+            color: #A8E6CF;
+        }
+        .profile-placeholder {
+            color: #666;
+            font-size: 14px;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .companion-card {
+            background: #1a1a3e;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #2a2a5a;
+            margin-bottom: 16px;
+        }
+        .companion-card .scenario-name {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        .companion-card .scenario-desc {
+            font-size: 13px;
+            color: #888;
+            margin-bottom: 12px;
+        }
+        .companion-card .message-box {
+            background: #12122a;
+            border-radius: 8px;
+            padding: 12px 16px;
+            font-size: 14px;
+            line-height: 1.6;
+            border-left: 3px solid #4ECDC4;
+        }
+        .companion-card .context-info {
+            margin-top: 12px;
+            font-size: 12px;
+            color: #666;
+        }
+        .companion-placeholder {
+            color: #666;
+            font-size: 14px;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .emotion-history {
+            margin-top: 16px;
+        }
+        .emotion-history-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 0;
+            border-bottom: 1px solid #2a2a4a;
+            font-size: 13px;
+        }
+        .emotion-history-item:last-child { border-bottom: none; }
+        .emotion-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex: none;
+        }
+        .emotion-history-item .text {
+            flex: 1;
+            color: #aaa;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .emotion-history-item .label {
+            font-weight: 500;
+            flex: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🧠 C2 Memory Module — Knowledge Graph</h1>
+        <div style="display:flex;align-items:center;gap:12px;">
+            <input id="user-id-input" value="demo" placeholder="User ID"
+                style="background:#1a1a3e;border:1px solid #2a2a5a;border-radius:6px;color:#e0e0e0;padding:6px 10px;font-size:13px;width:140px;outline:none;"
+                onkeydown="if(event.key==='Enter')switchUser()">
+            <button onclick="switchUser()" style="flex:none;padding:6px 12px;border-radius:6px;border:none;background:#4ECDC4;color:#0a0a1a;font-size:12px;cursor:pointer;font-weight:500;">Switch</button>
+        </div>
+        <div class="stats">
+            <span>Total: <span class="value" id="stat-total">0</span></span>
+            <span>Episodic: <span class="value" id="stat-episodic">0</span></span>
+            <span>Semantic: <span class="value" id="stat-semantic">0</span></span>
+            <span>Multimodal: <span class="value" id="stat-multimodal">0</span></span>
+        </div>
+    </div>
+
+    <div class="main">
+        <div class="sidebar">
+            <div class="input-section">
+                <h3>📝 Add Memory</h3>
+                <div class="input-group">
+                    <textarea id="memory-input" placeholder="Enter memory content... (e.g. Likes iced americano, no sugar)"></textarea>
+                    <select id="layer-select">
+                        <option value="episodic">🔴 Episodic (Events)</option>
+                        <option value="semantic">🟢 Semantic (Preferences/Facts)</option>
+                        <option value="multimodal">🟡 Multimodal</option>
+                        <option value="foresight">🟣 Foresight (Predictions)</option>
+                    </select>
+                    <div class="btn-row">
+                        <button class="btn-primary" onclick="addMemory()">Write Memory</button>
+                        <button class="btn-secondary" onclick="consolidate()">Consolidate</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="input-section" style="border-bottom: 1px solid #2a2a4a;">
+                <h3>💬 Chat Memory</h3>
+                <div class="input-group">
+                    <textarea id="chat-memory-input" placeholder="Paste conversation content, system auto-extracts memories...&#10;Format: one message per line, prefix with 'User:' or 'Assistant:'&#10;e.g.:&#10;User: I've been learning guitar recently&#10;Assistant: Great! How long have you been learning?&#10;User: One week, 30 mins a day" style="height:100px;"></textarea>
+                    <button class="btn-primary" onclick="processChat()" style="background:linear-gradient(135deg,#9B59B6,#8E44AD);">🧠 Smart Extract</button>
+                </div>
+            </div>
+
+            <div class="search-section">
+                <h3>🔍 Semantic Search</h3>
+                <div class="search-row">
+                    <input id="search-input" placeholder="Semantic search..." onkeydown="if(event.key==='Enter')searchMemory()">
+                    <button class="btn-primary" onclick="searchMemory()" style="flex:none;padding:8px 16px">Search</button>
+                </div>
+                <div id="search-results" class="search-results"></div>
+            </div>
+
+            <div class="memory-list">
+                <h3>📋 Memory Timeline</h3>
+                <div id="memory-items"></div>
+            </div>
+        </div>
+
+        <div class="right-panel">
+            <div class="tab-bar">
+                <button class="tab-btn active" onclick="switchTab('graph')">🕸️ Graph</button>
+                <button class="tab-btn" onclick="switchTab('chat')">💬 Chat</button>
+                <button class="tab-btn" onclick="switchTab('emotion')">😊 Emotion</button>
+                <button class="tab-btn" onclick="switchTab('profile')">👤 Profile</button>
+                <button class="tab-btn" onclick="switchTab('companion')">💝 Companion</button>
+                <button class="tab-btn" onclick="switchTab('foresight')">🔮 Foresight</button>
+                <button class="tab-btn" onclick="switchTab('skills')">🔧 Skills</button>
+                <button class="tab-btn" onclick="switchTab('stackheap')">🧠 Context</button>
+                <button class="tab-btn" onclick="switchTab('eval')">📊 Eval</button>
+            </div>
+
+            <div class="tab-content">
+                <div id="tab-graph" class="tab-pane active">
+                    <div class="graph-container">
+                        <div id="graph"></div>
+                        <div class="legend">
+                            <h4>🔵 Memory Nodes</h4>
+                            <div class="legend-item"><span class="legend-dot" style="background:#5B9BD5;border-radius:50%"></span> Episodic (●)</div>
+                            <div class="legend-item"><span class="legend-dot" style="background:#70AD47;border-radius:0;transform:rotate(45deg);width:12px;height:12px"></span> Semantic (◆)</div>
+                            <div class="legend-item"><span class="legend-dot" style="background:#FFC000;border-radius:2px;width:12px;height:12px"></span> KV Attribute (■)</div>
+                            <div class="legend-item"><span class="legend-dot" style="background:#ED7D31;border-radius:0;clip-path:polygon(50% 0%,100% 100%,0% 100%);width:14px;height:14px"></span> Atomic Fact (▲)</div>
+                            <h4>🟡 Entity Nodes</h4>
+                            <div class="legend-item"><span class="legend-dot" style="background:#FF6B6B"></span> 👤 Person</div>
+                            <div class="legend-item"><span class="legend-dot" style="background:#FF9FF3"></span> 🐾 Pet / Animal</div>
+                            <div class="legend-item"><span class="legend-dot" style="background:#FECA57"></span> ☕ Drink / Food</div>
+                            <div class="legend-item"><span class="legend-dot" style="background:#C44DFF"></span> 💼 Occupation</div>
+                            <div class="legend-item"><span class="legend-dot" style="background:#48DBFB"></span> 💻 Tech / Skill</div>
+                            <div class="legend-item"><span class="legend-dot" style="background:#1DD1A1"></span> 📍 Location</div>
+                            <div class="legend-item"><span class="legend-dot" style="background:#FF9F43"></span> 📅 Event / Date</div>
+                            <div class="legend-item"><span class="legend-dot" style="background:#A3CB38"></span> ❤️ Health</div>
+                            <div class="legend-item"><span class="legend-dot" style="background:#D6A2E8"></span> 💭 Emotion / Concept</div>
+                            <h4>📦 Cluster Nodes</h4>
+                            <div class="legend-item"><span class="legend-dot" style="background:#E8D5B7;clip-path:polygon(25% 0%,75% 0%,100% 50%,75% 100%,25% 100%,0% 50%);width:16px;height:16px"></span> Community</div>
+                            <h4>➡️ Edge Types</h4>
+                            <div class="legend-item"><span class="legend-line" style="background:#5dade2"></span> Similar (embedding)</div>
+                            <div class="legend-item"><span class="legend-line" style="background:#4ECDC4"></span> → Likes / Prefers</div>
+                            <div class="legend-item"><span class="legend-line" style="background:#E67E22"></span> → Works_as</div>
+                            <div class="legend-item"><span class="legend-line" style="background:#F1C40F"></span> → Owns</div>
+                            <div class="legend-item"><span class="legend-line" style="background:#E74C3C"></span> → Allergic_to</div>
+                            <div class="legend-item"><span class="legend-line" style="background:#9B59B6"></span> → Learns / Knows</div>
+                            <div class="legend-item"><span class="legend-line" style="background:#555577"></span> Mentions (thin)</div>
+                            <div class="legend-item"><span class="legend-line" style="background:#7f8c8d;border-style:dashed"></span> Co-occurs (dashed)</div>
+                            <div class="legend-item"><span class="legend-line" style="background:#E8D5B7;height:2px"></span> Contains (cluster→mem)</div>
+                        </div>
+                        <div class="toolbar">
+                            <button onclick="refreshGraph()">🔄 Refresh</button>
+                            <button onclick="fitGraph()">📐 Fit View</button>
+                            <button onclick="loadDemo()">🎬 Load Demo</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-chat" class="tab-pane">
+                    <div class="panel-section" style="display:flex;flex-direction:column;height:100%;padding:16px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                            <h2 style="margin:0;">💬 Companion Chat</h2>
+                            <div style="display:flex;gap:8px;">
+                                <button class="btn-secondary" onclick="resetChat()" style="padding:6px 14px;font-size:12px;">🔄 New Chat</button>
+                            </div>
+                        </div>
+                        <div id="chat-messages" style="flex:1;overflow-y:auto;padding:8px;background:#0a0a1a;border-radius:10px;border:1px solid #2a2a4a;">
+                            <div style="text-align:center;color:#666;padding:40px 20px;">
+                                👋 Hello! I'm your AI companion.<br>I'll remember what you tell me and proactively care about you.<br>Try talking to me!
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:8px;margin-top:10px;">
+                            <input id="chat-input" type="text" placeholder="Type a message..." 
+                                style="flex:1;background:#1a1a3e;border:1px solid #2a2a5a;border-radius:8px;color:#e0e0e0;padding:10px 14px;font-size:14px;outline:none;"
+                                onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat();}">
+                            <button class="btn-primary" onclick="sendChat()" style="flex:none;padding:10px 20px;">Send</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-emotion" class="tab-pane">
+                    <div class="panel-section">
+                        <h2>😊 Emotion Analysis</h2>
+                        <p style="color:#888;font-size:13px;margin-bottom:16px;">Analyze emotional valence and arousal from text</p>
+                        <div class="emotion-input-area">
+                            <textarea id="emotion-input" placeholder="Enter text to analyze... (e.g. Feeling a bit down today, lots of work pressure)"></textarea>
+                            <button class="btn-primary" onclick="analyzeEmotion()" style="flex:none;padding:8px 20px;height:60px;">Analyze</button>
+                        </div>
+                        <div id="emotion-result">
+                            <div class="emotion-placeholder">👆 Enter text and click "Analyze" to see results</div>
+                        </div>
+                        <div class="emotion-history" id="emotion-history">
+                            <h3>📊 Analysis History</h3>
+                            <div id="emotion-history-items"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-profile" class="tab-pane">
+                    <div class="panel-section">
+                        <h2>👤 User Profile</h2>
+                        <p style="color:#888;font-size:13px;margin-bottom:16px;">Auto-constructed user profile from memory data, including basic info, preferences, behavior patterns and emotional traits</p>
+                        <div style="margin-bottom:16px;">
+                            <button class="btn-primary" onclick="loadProfile()" style="padding:8px 24px;">🔄 Refresh Profile</button>
+                        </div>
+                        <div id="profile-result">
+                            <div class="profile-placeholder">Click "Refresh Profile" to view user profile</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-companion" class="tab-pane">
+                    <div class="panel-section">
+                        <h2>💝 Companion Suggestions</h2>
+                        <p style="color:#888;font-size:13px;margin-bottom:16px;">Smart companion scenario and dialogue suggestions based on current time and user profile</p>
+                        <div style="margin-bottom:16px;">
+                            <button class="btn-primary" onclick="loadCompanionSuggestion()" style="padding:8px 24px;">✨ Get Suggestions</button>
+                        </div>
+                        <div id="companion-result">
+                            <div class="companion-placeholder">Click "Get Suggestions" to view companion scenarios for the current time</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-foresight" class="tab-pane">
+                    <div class="panel-section">
+                        <h2>🔮 Foresight Memory</h2>
+                        <p style="color:#888;font-size:13px;margin-bottom:16px;">Predict future information needs based on user history</p>
+                        <div style="margin-bottom:16px;display:flex;gap:10px;">
+                            <button class="btn-primary" onclick="generateForesights()" style="padding:8px 24px;background:linear-gradient(135deg,#9B59B6,#8E44AD);">🔮 Generate Predictions</button>
+                            <button class="btn-secondary" onclick="loadForesights()" style="padding:8px 24px;">🔄 Refresh</button>
+                        </div>
+                        <div id="foresight-result">
+                            <div class="companion-placeholder">Click "Generate Predictions" to create foresight from existing memories</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-skills" class="tab-pane">
+                    <div class="panel-section">
+                        <h2>🔧 Skill System</h2>
+                        <p style="color:#888;font-size:13px;margin-bottom:16px;">Reusable methods and workflows, auto-extracted from successful tasks</p>
+                        <div style="margin-bottom:16px;display:flex;gap:10px;">
+                            <button class="btn-primary" onclick="loadSkills()" style="padding:8px 24px;">🔄 Refresh Skills</button>
+                        </div>
+                        <div id="skills-result">
+                            <div class="companion-placeholder">No skill data yet</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-stackheap" class="tab-pane">
+                    <div class="panel-section">
+                        <h2>🧠 Stack & Heap Context Engine</h2>
+                        <p style="color:#888;font-size:13px;margin-bottom:16px;">Conversation frame stack + persistent notes — unlimited context management</p>
+                        <div style="margin-bottom:16px;display:flex;gap:10px;align-items:center;">
+                            <button class="btn-primary" onclick="loadStackHeap()" style="padding:8px 24px;background:linear-gradient(135deg,#2C3E50,#34495E);">🔄 Refresh</button>
+                            <span id="sh-status" style="font-size:12px;color:#666;"></span>
+                        </div>
+                        <div id="stackheap-result">
+                            <div class="companion-placeholder">Click Refresh to load context engine state</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-eval" class="tab-pane">
+                    <div class="panel-section">
+                        <h2>📊 System Evaluation Dashboard</h2>
+                        <p style="color:#888;font-size:13px;margin-bottom:16px;">Retrieval Quality · Forgetting Curves · Memory Coverage · Competition Inhibition</p>
+
+                        <div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;">
+                            <button class="btn-primary" onclick="runStats()" style="padding:8px 16px;background:linear-gradient(135deg,#667eea,#764ba2);">📈 Statistics</button>
+                            <button class="btn-primary" onclick="runRetrievalEval()" style="padding:8px 20px;background:linear-gradient(135deg,#667eea,#764ba2);">🔍 Retrieval Eval</button>
+                            <button class="btn-primary" onclick="runForgettingEval()" style="padding:8px 20px;background:linear-gradient(135deg,#f093fb,#f5576c);">📈 Forgetting Curves</button>
+                            <button class="btn-primary" onclick="runInhibitionEval()" style="padding:8px 20px;background:linear-gradient(135deg,#4facfe,#00f2fe);">⚡ Inhibition</button>
+                            <button class="btn-primary" onclick="runQualityEval()" style="padding:8px 20px;background:linear-gradient(135deg,#43e97b,#38f9d7);">🎯 Quality Eval</button>
+                            <button class="btn-primary" onclick="runLongMemEval()" style="padding:8px 20px;background:linear-gradient(135deg,#fa709a,#fee140);">🏆 LongMemEval</button>
+                            <span id="eval-status" style="font-size:12px;color:#666;align-self:center;"></span>
+                        </div>
+
+                        <div id="stats-overview" style="margin-bottom:24px;display:none;">
+                            <h3 style="color:#e0e0e0;margin-bottom:14px;">📊 System Statistics</h3>
+                            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+                                <div style="background:linear-gradient(135deg,#1a1a2e,#16213e);border-radius:10px;padding:16px;border:1px solid #333;">
+                                    <div style="font-size:28px;font-weight:bold;color:#667eea;" id="stat-total">-</div>
+                                    <div style="font-size:12px;color:#888;margin-top:4px;">Total Memories</div>
+                                </div>
+                                <div style="background:linear-gradient(135deg,#1a1a2e,#16213e);border-radius:10px;padding:16px;border:1px solid #333;">
+                                    <div style="font-size:28px;font-weight:bold;color:#f093fb;" id="stat-users">-</div>
+                                    <div style="font-size:12px;color:#888;margin-top:4px;">Users</div>
+                                </div>
+                                <div style="background:linear-gradient(135deg,#1a1a2e,#16213e);border-radius:10px;padding:16px;border:1px solid #333;">
+                                    <div style="font-size:28px;font-weight:bold;color:#4ecdc4;" id="stat-episodic">-</div>
+                                    <div style="font-size:12px;color:#888;margin-top:4px;">Episodic</div>
+                                </div>
+                                <div style="background:linear-gradient(135deg,#1a1a2e,#16213e);border-radius:10px;padding:16px;border:1px solid #333;">
+                                    <div style="font-size:28px;font-weight:bold;color:#ffe66d;" id="stat-semantic">-</div>
+                                    <div style="font-size:12px;color:#888;margin-top:4px;">Semantic/Facts</div>
+                                </div>
+                                <div style="background:linear-gradient(135deg,#1a1a2e,#16213e);border-radius:10px;padding:16px;border:1px solid #333;">
+                                    <div style="font-size:28px;font-weight:bold;color:#9b59b6;" id="stat-foresight">-</div>
+                                    <div style="font-size:12px;color:#888;margin-top:4px;">Foresight</div>
+                                </div>
+                                <div style="background:linear-gradient(135deg,#1a1a2e,#16213e);border-radius:10px;padding:16px;border:1px solid #333;">
+                                    <div style="font-size:28px;font-weight:bold;color:#a8e6cf;" id="stat-skill">-</div>
+                                    <div style="font-size:12px;color:#888;margin-top:4px;">Skills</div>
+                                </div>
+                            </div>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;">
+                                <div style="background:#1a1a2e;border-radius:10px;padding:14px;border:1px solid #333;">
+                                    <div style="font-size:12px;color:#888;margin-bottom:8px;">Memory Type Distribution</div>
+                                    <canvas id="stats-type-chart" height="180"></canvas>
+                                </div>
+                                <div style="background:#1a1a2e;border-radius:10px;padding:14px;border:1px solid #333;">
+                                    <div style="font-size:12px;color:#888;margin-bottom:8px;">LongMemEval Results</div>
+                                    <div id="lme-results" style="font-size:13px;line-height:1.6;"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="eval-result">
+                            <div class="companion-placeholder">Select an evaluation type to begin</div>
+                        </div>
+
+                        <div id="eval-curves" style="margin-top:20px;display:none;">
+                            <h3 style="color:#e0e0e0;margin-bottom:10px;">📈 Forgetting Curve Comparison</h3>
+                            <canvas id="forgetting-chart" width="700" height="350" style="background:#1a1a2e;border-radius:8px;padding:10px;"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        const API = '';
+        let USER_ID = 'demo';
+        let emotionHistory = [];
+
+        function switchUser() {
+            const input = document.getElementById('user-id-input');
+            const newId = input.value.trim();
+            if (newId && newId !== USER_ID) {
+                USER_ID = newId;
+                showToast(`👤 Switched to user: ${USER_ID}`);
+                refreshAll();
+            }
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+            if (tabName === 'graph' && network) {
+                setTimeout(() => network.fit({ animation: true }), 100);
+            }
+            const loaders = {
+                graph: () => refreshGraph(),
+                profile: () => loadProfile(),
+                companion: () => loadCompanionSuggestion(),
+                foresight: () => loadForesights(),
+                skills: () => loadSkills(),
+                stackheap: () => loadStackHeap(),
+            };
+            if (loaders[tabName]) loaders[tabName]();
+        }
+
+        let network = null;
+        let nodesDataset = null;
+        let edgesDataset = null;
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 2000);
+        }
+
+        function initGraph() {
+            const container = document.getElementById('graph');
+            nodesDataset = new vis.DataSet();
+            edgesDataset = new vis.DataSet();
+            network = new vis.Network(container, { nodes: nodesDataset, edges: edgesDataset }, {
+                physics: {
+                    solver: 'forceAtlas2Based',
+                    forceAtlas2Based: { gravitationalConstant: -80, springLength: 120, springConstant: 0.04 },
+                    stabilization: { iterations: 100 },
+                },
+                nodes: {
+                    shape: 'dot',
+                    font: { color: '#e0e0e0', size: 12 },
+                    borderWidth: 2,
+                    shadow: { enabled: true, color: 'rgba(0,0,0,0.3)', size: 8 },
+                },
+                edges: {
+                    font: { color: '#666', size: 10, align: 'middle' },
+                    arrows: { to: { enabled: true, scaleFactor: 0.5 } },
+                    smooth: { type: 'continuous' },
+                    color: { color: '#2a2a5a', highlight: '#4ECDC4' },
+                },
+                interaction: { hover: true, tooltipDelay: 200 },
+            });
+        }
+
+        async function addMemory() {
+            const content = document.getElementById('memory-input').value.trim();
+            const layer = document.getElementById('layer-select').value;
+            if (!content) return;
+
+            try {
+                const res = await fetch(`${API}/api/memory/add`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content, user_id: USER_ID, layer }),
+                });
+                const data = await res.json();
+                if (data.success) {
+                    document.getElementById('memory-input').value = '';
+                    showToast('✅ Memory saved');
+                    await refreshAll();
+                }
+            } catch (e) {
+                showToast('❌ Write failed: ' + e.message);
+            }
+        }
+
+        async function searchMemory() {
+            const query = document.getElementById('search-input').value.trim();
+            if (!query) return;
+
+            try {
+                const res = await fetch(`${API}/api/memory/search`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query, user_id: USER_ID, limit: 5 }),
+                });
+                const data = await res.json();
+                const container = document.getElementById('search-results');
+                if (data.success && data.data.length > 0) {
+                    container.innerHTML = data.data.map(m =>
+                        `<div class="search-result-item">
+                            <span class="layer-tag ${m.layer}">${m.layer}</span>
+                            ${m.content.substring(0, 100)}...
+                        </div>`
+                    ).join('');
+                    container.classList.add('active');
+                } else {
+                    container.innerHTML = '<div class="search-result-item">No results</div>';
+                    container.classList.add('active');
+                }
+            } catch (e) {
+                showToast('❌ Search failed: ' + e.message);
+            }
+        }
+
+        async function deleteMemory(id) {
+            if (!confirm('Delete this memory?')) return;
+            try {
+                await fetch(`${API}/api/memory/${id}`, { method: 'DELETE' });
+                showToast('🗑️ Memory deleted');
+                await refreshAll();
+            } catch (e) {
+                showToast('❌ Delete failed');
+            }
+        }
+
+        async function consolidate() {
+            try {
+                const res = await fetch(`${API}/api/memory/consolidate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: USER_ID, strategy: 'merge_similar' }),
+                });
+                const data = await res.json();
+                showToast(`🔄 Consolidation done: ${JSON.stringify(data.data)}`);
+                await refreshAll();
+            } catch (e) {
+                showToast('❌ Consolidation failed');
+            }
+        }
+
+        async function refreshMemoryList() {
+            try {
+                const res = await fetch(`${API}/api/memory/all/${USER_ID}`);
+                const data = await res.json();
+                const container = document.getElementById('memory-items');
+
+                if (data.success) {
+                    const memories = data.data.reverse();
+                    container.innerHTML = memories.map(m => {
+                        const mtLabel = m.memory_type || m.layer;
+                        const mtColors = {
+                            'episodic': '#FF6B6B', 'semantic': '#4ECDC4', 'multimodal': '#FFE66D',
+                            'foresight': '#9B59B6', 'atomic_fact': '#4ECDC4', 'kv': '#E67E22',
+                            'profile': '#9B59B6', 'skill': '#E67E22', 'procedural': '#3498DB',
+                            'summary': '#95A5A6',
+                        };
+                        const mtColor = mtColors[mtLabel] || '#4ECDC4';
+                        const mtNames = {
+                            'episodic': 'Episodic', 'semantic': 'Semantic', 'multimodal': 'Multimodal',
+                            'foresight': 'Foresight', 'atomic_fact': 'Fact', 'kv': 'Key-Value',
+                            'profile': 'Profile', 'skill': 'Skill', 'procedural': 'Procedural',
+                            'summary': 'Summary',
+                        };
+                        const mtName = mtNames[mtLabel] || mtLabel;
+                        const impPct = m.importance != null ? (m.importance * 100).toFixed(0) : '50';
+                        return `
+                        <div class="memory-item ${m.layer}">
+                            <button class="delete-btn" onclick="deleteMemory('${m.id}')">✕</button>
+                            <div class="content">${m.content}</div>
+                            <div class="meta">
+                                <div style="display:flex;gap:4px;align-items:center;">
+                                    <span class="layer-tag ${m.layer}">${m.layer}</span>
+                                    <span style="font-size:10px;padding:1px 6px;border-radius:8px;background:${mtColor}22;color:${mtColor};">${mtName}</span>
+                                    <span style="font-size:10px;color:#666;">⭐${impPct}%</span>
+                                </div>
+                                <span class="time">${new Date(m.created_at).toLocaleString('en-US')}</span>
+                            </div>
+                        </div>
+                    `}).join('');
+
+                    const counts = { episodic: 0, semantic: 0, multimodal: 0 };
+                    data.data.forEach(m => { if (counts[m.layer] !== undefined) counts[m.layer]++; });
+                    document.getElementById('stat-total').textContent = data.total;
+                    document.getElementById('stat-episodic').textContent = counts.episodic;
+                    document.getElementById('stat-semantic').textContent = counts.semantic;
+                    document.getElementById('stat-multimodal').textContent = counts.multimodal;
+                }
+            } catch (e) {
+                console.error('Failed to refresh memory list', e);
+            }
+        }
+
+        async function refreshGraph() {
+            try {
+                const res = await fetch(`${API}/api/graph/data`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: USER_ID, limit: 200 }),
+                });
+                const data = await res.json();
+                if (data.success) {
+                    nodesDataset.clear();
+                    edgesDataset.clear();
+                    const edgeColors = {'mentions':'#555577','likes':'#4ECDC4','dislikes':'#FF6B6B','works_as':'#E67E22','works_at':'#E67E22','lives_in':'#3498DB','learns':'#9B59B6','knows':'#2ECC71','allergic_to':'#E74C3C','plans':'#F39C12','co-occurs':'#7f8c8d','related':'#5dade2','related_to':'#5dade2','contains':'#E8D5B7','shares':'#BDC3C7','owns':'#F1C40F','prefers':'#1ABC9C','part_of':'#95A5A6','happens_at':'#E74C3C','similar':'#3498DB'};
+                    const edgeWidths = {'mentions':0.5,'likes':2,'dislikes':2,'works_as':2,'works_at':2,'lives_in':2,'learns':2,'knows':2,'allergic_to':2.5,'plans':2,'co-occurs':0.8,'related':1.5,'related_to':1.5,'contains':2.5,'shares':1.5,'owns':2,'prefers':2,'part_of':1.5,'happens_at':1.5,'similar':1.2};
+                    const nodeShapes = {'episodic':'dot','semantic':'diamond','multimodal':'triangle','foresight':'star','entity':'dot','cluster':'hexagon','kv':'square','atomic_fact':'triangleDown','profile':'dot','skill':'triangleDown','procedural':'dot','summary':'dot'};
+                    const entityTypeIcons = {'PERSON':'👤','PET':'🐾','ANIMAL':'🐾','HOBBY':'🎯','ACTIVITY':'🏃','FOOD':'🍽️','DRINK':'☕','BEVERAGE':'☕','LOCATION':'📍','PLACE':'📍','OCCUPATION':'💼','PROFESSION':'💼','ROLE':'💼','SKILL':'🛠️','TECHNOLOGY':'💻','EVENT':'📅','DATE':'📅','TIME':'⏰','HEALTH':'❤️','ALLERGY':'⚠️','CONCEPT':'💡','PREFERENCE':'⭐','EMOTION':'💭','DEFAULT':'📌'};
+                    const layerColorMap = {'episodic':'#5B9BD5','semantic':'#70AD47','kv':'#FFC000','atomic_fact':'#ED7D31','multimodal':'#F5A623','foresight':'#FF6B6B','profile':'#9B59B6','skill':'#48DBFB','procedural':'#1ABC9C','summary':'#95A5A6','cluster':'#E8D5B7'};
+                    nodesDataset.add(data.data.nodes.map(n => {
+                        const isCluster = n.layer === 'cluster';
+                        const isEntity = n.layer === 'entity';
+                        const eType = n.entity_type || 'DEFAULT';
+                        const icon = isEntity ? (entityTypeIcons[eType] || '📌') : '';
+                        const level = n.level || 0;
+                        const bgColor = isEntity ? n.color : (layerColorMap[n.layer] || n.color || '#999');
+                        return {id:n.id, label:isCluster?`📦 ${n.label}`:(isEntity?`${icon} ${n.label}`:n.label), color:{background:bgColor,border:isCluster?'#E8D5B7':bgColor,highlight:{background:bgColor,border:'#fff'}}, size:n.size, shape:nodeShapes[n.layer]||'dot', font:{color:isCluster?'#E8D5B7':'#e0e0e0',size:isCluster?14:(isEntity?11:12)}, borderWidth:isCluster?3:2, title:isEntity?`[${eType}] ${n.label}`:`[${n.layer}] ${n.label}`, level:level};
+                    }));
+                    edgesDataset.add(data.data.edges.map((e,i) => {
+                        const isContains = e.label==='contains';
+                        const isSemantic = ['likes','dislikes','works_as','works_at','lives_in','learns','knows','allergic_to','plans','owns','prefers','part_of','happens_at'].includes(e.label);
+                        const isRelated = e.label==='related';
+                        const isCooccurs = e.label==='co-occurs';
+                        return {id:`edge_${i}`, from:e.source, to:e.target, label:isContains?'':e.label, color:{color:edgeColors[e.label]||'#555577',highlight:'#4ECDC4',opacity:isContains?0.5:(isCooccurs?0.25:(isSemantic?0.9:0.6))}, width:edgeWidths[e.label]||0.5, arrows:{to:{enabled:isSemantic||isContains,scaleFactor:0.4}}, dashes:isCooccurs?[5,5]:(isRelated?[3,3]:false), smooth:isContains?{type:'curvedCW',roundness:0.15}:{type:'continuous'}, font:{color:edgeColors[e.label]||'#666',size:isSemantic?11:9,strokeWidth:2,strokeColor:'#0d1b2a'}};
+                    }));
+                    network.fit({ animation: true });
+                }
+            } catch (e) {
+                console.error('Failed to refresh graph', e);
+            }
+        }
+
+        function fitGraph() {
+            if (network) network.fit({ animation: { duration: 500 } });
+        }
+
+        async function refreshAll() {
+            await Promise.all([
+                refreshMemoryList(),
+                refreshGraph(),
+                loadProfile(),
+                loadForesights(),
+                loadSkills(),
+                loadStackHeap(),
+            ]);
+        }
+
+        async function loadDemo() {
+            const demos = [
+                { content: "User mentioned learning guitar, practicing 30 mins every evening", layer: "episodic" },
+                { content: "User likes iced Americano coffee, no sugar", layer: "semantic" },
+                { content: "User shared a photo of their cat, an orange tabby named Xiaoju", layer: "multimodal" },
+                { content: "User felt down today, mentioned high work pressure", layer: "episodic" },
+                { content: "User's birthday is March 15th", layer: "semantic" },
+                { content: "User loves sci-fi movies, favorite is Interstellar", layer: "semantic" },
+                { content: "User ran 5km yesterday, wants to keep running to lose weight", layer: "episodic" },
+                { content: "User posted a travel photo taken in Kyoto, Japan", layer: "multimodal" },
+                { content: "User is a backend developer, mainly using Python and Go", layer: "semantic" },
+                { content: "User mentioned preparing for next week's project presentation, feeling nervous", layer: "episodic" },
+            ];
+
+            for (const d of demos) {
+                await fetch(`${API}/api/memory/add`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content: d.content, user_id: USER_ID, layer: d.layer }),
+                });
+                await new Promise(r => setTimeout(r, 300));
+            }
+
+            showToast('🎬 Demo data loaded');
+            await refreshAll();
+        }
+
+        async function processChat() {
+            const rawText = document.getElementById('chat-memory-input').value.trim();
+            if (!rawText) {
+                showToast('Please enter conversation content');
+                return;
+            }
+
+            const messages = [];
+            const lines = rawText.split('\n');
+            for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed) continue;
+
+                let role = 'user';
+                let content = trimmed;
+
+                if (trimmed.startsWith('User:') || trimmed.startsWith('User：')) {
+                    content = trimmed.replace(/^User[:：]\s*/, '');
+                    role = 'user';
+                } else if (trimmed.startsWith('Assistant:') || trimmed.startsWith('Assistant：') ||
+                           trimmed.startsWith('AI:') || trimmed.startsWith('AI：')) {
+                    content = trimmed.replace(/^(Assistant|AI)[:：]\s*/, '');
+                    role = 'assistant';
+                } else {
+                    role = 'user';
+                }
+
+                if (content.trim()) {
+                    messages.push({ role, content: content.trim() });
+                }
+            }
+
+            if (messages.length === 0) {
+                showToast('No valid conversation detected');
+                return;
+            }
+
+            try {
+                showToast('🧠 Extracting memories...');
+                const res = await fetch(`${API}/api/memory/chat`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ messages, user_id: USER_ID }),
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    const count = data.data.extracted_count;
+                    if (count > 0) {
+                        showToast(`✅ Extracted ${count} memories`);
+                        document.getElementById('chat-memory-input').value = '';
+                    } else {
+                        showToast('ℹ️ No memorable information found');
+                    }
+                    await refreshAll();
+                }
+            } catch (e) {
+                showToast('❌ Extraction failed: ' + e.message);
+            }
+        }
+
+        async function analyzeEmotion() {
+            const text = document.getElementById('emotion-input').value.trim();
+            if (!text) {
+                showToast('Please enter text to analyze');
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API}/api/emotion/analyze`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: text, user_id: USER_ID }),
+                });
+                const data = await res.json();
+
+                if (data.success && data.data) {
+                    const e = data.data;
+                    const valenceColor = e.valence >= 0 ? '#4ECDC4' : '#FF6B6B';
+                    const arousalColor = e.arousal >= 0.5 ? '#FFE66D' : '#8888CC';
+                    const emotionColorMap = {
+                        'joy': '#4ECDC4', 'happy': '#4ECDC4',
+                        'sadness': '#6B8EAE', 'sad': '#6B8EAE',
+                        'anger': '#FF6B6B', 'angry': '#FF6B6B',
+                        'fear': '#9B59B6', 'afraid': '#9B59B6',
+                        'surprise': '#FFE66D', 'surprised': '#FFE66D',
+                        'disgust': '#E67E22',
+                        'anxiety': '#9B59B6', 'anxious': '#9B59B6',
+                        'neutral': '#888',
+                    };
+                    const labelColor = emotionColorMap[e.emotion_label] || '#4ECDC4';
+
+                    const container = document.getElementById('emotion-result');
+                    container.innerHTML = `
+                        <div class="emotion-result">
+                            <div class="emotion-label-display" style="color:${labelColor}">
+                                ${getEmotionEmoji(e.emotion_label)} ${e.emotion_label || 'Neutral'}
+                            </div>
+                            <div class="emotion-meter">
+                                <span class="label">Valence</span>
+                                <div class="bar-bg">
+                                    <div class="bar-fill" style="width:${Math.abs(e.valence) * 100}%;background:${valenceColor}"></div>
+                                </div>
+                                <span class="value" style="color:${valenceColor}">${e.valence >= 0 ? '+' : ''}${e.valence.toFixed(2)}</span>
+                            </div>
+                            <div class="emotion-meter">
+                                <span class="label">Arousal</span>
+                                <div class="bar-bg">
+                                    <div class="bar-fill" style="width:${e.arousal * 100}%;background:${arousalColor}"></div>
+                                </div>
+                                <span class="value" style="color:${arousalColor}">${e.arousal.toFixed(2)}</span>
+                            </div>
+                            <div style="margin-top:12px;font-size:13px;color:#888;">
+                                Confidence: <span style="color:#4ECDC4">${(e.confidence * 100).toFixed(1)}%</span>
+                            </div>
+                            ${e.details ? `<div style="margin-top:8px;font-size:12px;color:#666;">${e.details}</div>` : ''}
+                        </div>
+                    `;
+
+                    emotionHistory.unshift({ text, label: e.emotion_label, valence: e.valence, color: labelColor });
+                    if (emotionHistory.length > 10) emotionHistory.pop();
+                    renderEmotionHistory();
+                }
+            } catch (e) {
+                showToast('❌ Emotion analysis failed: ' + e.message);
+            }
+        }
+
+        function getEmotionEmoji(label) {
+            const map = {
+                'joy': '😊', 'happy': '😊',
+                'sadness': '😢', 'sad': '😢',
+                'anger': '😠', 'angry': '😠',
+                'fear': '😨', 'afraid': '😨',
+                'surprise': '😲', 'surprised': '😲',
+                'disgust': '🤢',
+                'anxiety': '😰', 'anxious': '😰',
+                'neutral': '😐',
+            };
+            return map[label] || '😐';
+        }
+
+        function renderEmotionHistory() {
+            const container = document.getElementById('emotion-history-items');
+            if (emotionHistory.length === 0) {
+                container.innerHTML = '<div style="color:#666;font-size:13px;padding:8px;">No analysis records</div>';
+                return;
+            }
+            container.innerHTML = emotionHistory.map(h => `
+                <div class="emotion-history-item">
+                    <span class="emotion-dot" style="background:${h.color}"></span>
+                    <span class="text">${h.text}</span>
+                    <span class="label" style="color:${h.color}">${getEmotionEmoji(h.label)} ${h.label}</span>
+                </div>
+            `).join('');
+        }
+
+        async function loadProfile() {
+            try {
+                const res = await fetch(`${API}/api/profile/${USER_ID}`);
+                const data = await res.json();
+
+                if (data.success && data.data) {
+                    const p = data.data;
+                    const container = document.getElementById('profile-result');
+
+                    let html = '';
+
+                    if (p.explicit_info && p.explicit_info.length > 0) {
+                        html += `
+                            <div class="profile-card">
+                                <h4>📋 Explicit Info (User Stated)</h4>
+                                ${p.explicit_info.map(item => `
+                                    <div class="profile-field" style="margin-bottom:8px;">
+                                        <span class="key" style="background:rgba(78,205,196,0.15);color:#4ECDC4;padding:2px 8px;border-radius:4px;font-size:12px;">${item.category}</span>
+                                        <span class="val" style="margin-left:8px;">${item.description}</span>
+                                        ${item.evidence && item.evidence.length > 0 ? `<div style="font-size:11px;color:#666;margin-top:2px;margin-left:4px;">Evidence: ${item.evidence.join('; ')}</div>` : ''}
+                                    </div>
+                                `).join('')}
+                            </div>
+                        `;
+                    }
+
+                    if (p.implicit_traits && p.implicit_traits.length > 0) {
+                        html += `
+                            <div class="profile-card">
+                                <h4>🔍 Implicit Traits (Behavior Inferred)</h4>
+                                ${p.implicit_traits.map(item => `
+                                    <div class="profile-field" style="margin-bottom:8px;">
+                                        <span class="key" style="background:rgba(155,89,182,0.15);color:#9B59B6;padding:2px 8px;border-radius:4px;font-size:12px;">${item.category}</span>
+                                        <span class="val" style="margin-left:8px;">${item.description}</span>
+                                        ${item.basis ? `<div style="font-size:11px;color:#666;margin-top:2px;margin-left:4px;">Inference Basis: ${item.basis}</div>` : ''}
+                                    </div>
+                                `).join('')}
+                            </div>
+                        `;
+                    }
+
+                    if (p.last_updated) {
+                        html += `<div style="font-size:11px;color:#666;margin-top:12px;">Last updated: ${new Date(p.last_updated).toLocaleString('en-US')}</div>`;
+                    }
+
+                    if (!html || (html.indexOf('profile-card') === -1)) {
+                        html = '<div class="profile-placeholder">Not enough memory data to build user profile. Please add some memories first.</div>';
+                    }
+
+                    container.innerHTML = html;
+                } else {
+                    document.getElementById('profile-result').innerHTML =
+                        '<div class="profile-placeholder">Not enough memory data to build user profile. Please add some memories first.</div>';
+                }
+            } catch (e) {
+                showToast('❌ Failed to load profile: ' + e.message);
+            }
+        }
+
+        async function loadCompanionSuggestion() {
+            try {
+                const res = await fetch(`${API}/api/companion/suggest/${USER_ID}`);
+                const data = await res.json();
+
+                const container = document.getElementById('companion-result');
+
+                if (data.success && data.data && data.data.scenario) {
+                    const s = data.data;
+                    const scenarioEmoji = {
+                        'morning_greeting': '🌅',
+                        'evening_companion': '🌙',
+                        'exercise_check': '🏃',
+                        'study_reminder': '📚',
+                        'emotional_support': '💗',
+                    };
+                    const scenarioNameMap = {
+                        'morning_greeting': 'Morning Greeting',
+                        'evening_companion': 'Evening Companion',
+                        'exercise_check': 'Exercise Reminder',
+                        'study_reminder': 'Study Reminder',
+                        'emotional_support': 'Emotional Support',
+                    };
+                    const scenarioDescMap = {
+                        'morning_greeting': 'A new day has begun, give the user a warm greeting',
+                        'evening_companion': 'It is late, accompany the user through quiet time',
+                        'exercise_check': 'Evening hours, remind the user to keep their exercise habit',
+                        'study_reminder': 'Evening study time, encourage the user to keep improving',
+                        'emotional_support': 'Detected low mood, proactively offer care',
+                    };
+                    const emoji = scenarioEmoji[s.scenario] || '💝';
+                    const name = scenarioNameMap[s.scenario] || s.scenario;
+                    const desc = scenarioDescMap[s.scenario] || '';
+                    const message = s.message_template || s.message || 'No suggestion available';
+
+                    container.innerHTML = `
+                        <div class="companion-card">
+                            <div class="scenario-name">${emoji} ${name}</div>
+                            <div class="scenario-desc">${desc}</div>
+                            <div class="message-box">${message}</div>
+                            ${s.confidence ? `<div class="context-info">🎯 Confidence: ${(s.confidence * 100).toFixed(0)}%</div>` : ''}
+                        </div>
+                    `;
+                } else {
+                    const hour = new Date().getHours();
+                    let hint = '';
+                    if (hour >= 7 && hour < 9) hint = 'It is morning, a good time for a morning greeting';
+                    else if (hour >= 17 && hour < 19) hint = 'It is late afternoon, a good time to remind about exercise';
+                    else if (hour >= 19 && hour < 21) hint = 'It is evening, a good time for a study reminder';
+                    else if (hour >= 21 && hour < 23) hint = 'It is late evening, a good time for evening companionship';
+                    else hint = 'No specific scenario for the current period, but you can chat with the user anytime';
+
+                    container.innerHTML = `
+                        <div class="companion-card">
+                            <div class="scenario-name">🕐 Current Period</div>
+                            <div class="scenario-desc">${hint}</div>
+                            <div class="message-box" style="border-left-color:#888;">
+                                No matching companion scenario for the current period. The system defines four scenarios:<br>
+                                🌅 Morning Greeting (7:00-9:00)<br>
+                                🏃 Exercise Reminder (17:00-19:00)<br>
+                                📚 Study Reminder (19:00-21:00)<br>
+                                🌙 Evening Companion (21:00-23:00)
+                            </div>
+                        </div>
+                    `;
+                }
+            } catch (e) {
+                showToast('❌ Failed to get suggestions: ' + e.message);
+            }
+        }
+
+        async function generateForesights() {
+            try {
+                showToast('🔮 Generating foresight predictions...');
+                const res = await fetch(`${API}/api/foresight/generate/${USER_ID}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                });
+                const data = await res.json();
+                if (data.success) {
+                    const d = data.data;
+                    showToast(`✅ Generated ${d.generated} predictions, saved ${d.added}`);
+                    await loadForesights();
+                    await refreshAll();
+                }
+            } catch (e) {
+                showToast('❌ Generation failed: ' + e.message);
+            }
+        }
+
+        async function loadForesights() {
+            try {
+                const res = await fetch(`${API}/api/foresight/list/${USER_ID}`);
+                const data = await res.json();
+                const container = document.getElementById('foresight-result');
+
+                if (data.success && data.data.length > 0) {
+                    container.innerHTML = data.data.map(f => {
+                        const meta = f.metadata || {};
+                        const confidence = meta.confidence ? (meta.confidence * 100).toFixed(0) : '?';
+                        const scenario = meta.trigger_scenario || 'Unknown';
+                        const reason = meta.reason || '';
+                        return `
+                            <div class="companion-card" style="border-left:3px solid #9B59B6;">
+                                <div class="scenario-name" style="color:#9B59B6;">🔮 ${f.content}</div>
+                                ${reason ? `<div class="scenario-desc">Inference: ${reason}</div>` : ''}
+                                <div class="message-box" style="border-left-color:#9B59B6;">
+                                    Trigger: ${scenario}
+                                </div>
+                                <div class="context-info">🎯 Confidence: ${confidence}% | 📅 ${new Date(f.created_at).toLocaleString('en-US')}</div>
+                            </div>
+                        `;
+                    }).join('');
+                } else {
+                    container.innerHTML = '<div class="companion-placeholder">No foresight predictions yet. Click \'Generate Predictions\' to start.</div>';
+                }
+            } catch (e) {
+                showToast('❌ Load failed: ' + e.message);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initGraph();
+            refreshAll();
+            renderEmotionHistory();
+        });
+
+        let chatMessages = [];
+        let chatSending = false;
+
+        async function sendChat() {
+            const input = document.getElementById('chat-input');
+            const message = input.value.trim();
+            if (!message || chatSending) return;
+            input.value = '';
+            chatSending = true;
+
+            appendChatMessage('user', message);
+
+            const assistantBubble = createAssistantBubble();
+            const bubbleEl = assistantBubble._bubbleEl;
+            const chatContainer = document.getElementById('chat-messages');
+
+            let statusPanel = null;
+            let statusHeader = null;
+            let statusBody = null;
+            let statusSteps = [];
+
+            function ensureStatusPanel() {
+                if (statusPanel) return;
+                statusPanel = document.createElement('div');
+                statusPanel.style.cssText = 'margin:2px 8px 4px;padding:0;max-width:90%;';
+
+                statusHeader = document.createElement('div');
+                statusHeader.style.cssText = 'padding:5px 12px;border-radius:8px 8px 0 0;background:linear-gradient(135deg,#1a2a3a,#0f2030);border:1px solid #2a4a5a;border-bottom:none;font-size:11px;color:#7fdbff;font-weight:600;display:flex;align-items:center;gap:6px;user-select:none;cursor:pointer;';
+                statusHeader.innerHTML = '<span style="transition:transform 0.2s;">▼</span> ⚡ Agent Steps';
+
+                statusBody = document.createElement('div');
+                statusBody.style.cssText = 'padding:6px 12px;border-radius:0 0 8px 8px;background:linear-gradient(135deg,#0f1820,#152028);border:1px solid #2a4a5a;border-top:none;font-size:11px;line-height:1.6;';
+
+                let expanded = true;
+                statusHeader.onclick = () => {
+                    expanded = !expanded;
+                    statusBody.style.display = expanded ? 'block' : 'none';
+                    statusHeader.querySelector('span').textContent = expanded ? '▼' : '▶';
+                };
+
+                statusPanel.appendChild(statusHeader);
+                statusPanel.appendChild(statusBody);
+
+                if (bubbleEl && bubbleEl.parentNode === chatContainer) {
+                    chatContainer.insertBefore(statusPanel, bubbleEl);
+                } else {
+                    chatContainer.appendChild(statusPanel);
+                }
+            }
+
+            function updateStatus(label) {
+                ensureStatusPanel();
+                statusSteps.push(label);
+                renderStatusSteps(false);
+            }
+
+            function renderStatusSteps(finished) {
+                const html = statusSteps.map((s, i) => {
+                    const isLast = i === statusSteps.length - 1;
+                    const icon = finished ? '✓' : (isLast ? '⟳' : '✓');
+                    const opacity = finished ? '0.5' : (isLast ? '1' : '0.4');
+                    return `<div style="opacity:${opacity};padding:1px 0;"><span style="margin-right:4px;">${icon}</span>${s}</div>`;
+                }).join('');
+                statusBody.innerHTML = html;
+                if (finished) {
+                    statusHeader.innerHTML = '<span style="transition:transform 0.2s;">▶</span> ⚡ Agent Steps (' + statusSteps.length + ')';
+                    statusBody.style.display = 'none';
+                }
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+            }
+
+            try {
+                const res = await fetch(`${API}/api/chat`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message, user_id: USER_ID, stream: true }),
+                });
+
+                const contentType = res.headers.get('content-type') || '';
+
+                if (contentType.includes('text/event-stream')) {
+                    const reader = res.body.getReader();
+                    const decoder = new TextDecoder();
+                    let buffer = '';
+                    let fullText = '';
+                    let retrievedMems = null;
+
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+
+                        buffer += decoder.decode(value, { stream: true });
+                        const lines = buffer.split('\n');
+                        buffer = lines.pop() || '';
+
+                        for (const line of lines) {
+                            if (!line.startsWith('data: ')) continue;
+                            try {
+                                const data = JSON.parse(line.slice(6));
+                                if (data.type === 'status') {
+                                    updateStatus(data.label);
+                                } else if (data.type === 'token') {
+                                    fullText += data.text || '';
+                                    updateAssistantBubble(assistantBubble, fullText);
+                                } else if (data.type === 'done') {
+                                    if (statusSteps.length > 0) {
+                                        renderStatusSteps(true);
+                                    }
+                                    if (data.retrieved_memories && data.retrieved_memories.length > 0) {
+                                        retrievedMems = data.retrieved_memories;
+                                    }
+                                } else if (data.type === 'error') {
+                                    updateAssistantBubble(assistantBubble, '❌ ' + data.error);
+                                }
+                            } catch (e) {}
+                        }
+                    }
+
+                    if (!fullText && statusSteps.length > 0) {
+                        updateAssistantBubble(assistantBubble, 'Sorry, no response received...');
+                    }
+                    if (retrievedMems) {
+                        showRetrievedMemories(retrievedMems, bubbleEl);
+                    }
+                } else {
+                    const data = await res.json();
+                    if (data.success && data.data) {
+                        updateAssistantBubble(assistantBubble, data.data.message);
+                        const mems = data.data.retrieved_memories || [];
+                        if (mems.length > 0) {
+                            showRetrievedMemories(mems, bubbleEl);
+                        }
+                    } else {
+                        updateAssistantBubble(assistantBubble, 'Sorry, something went wrong...');
+                    }
+                }
+            } catch (e) {
+                updateAssistantBubble(assistantBubble, 'Network connection failed, please check backend service');
+            } finally {
+                chatSending = false;
+            }
+        }
+
+        function createAssistantBubble() {
+            const container = document.getElementById('chat-messages');
+
+            const bubble = document.createElement('div');
+            bubble.style.cssText = 'display:flex;justify-content:flex-start;margin-bottom:12px;padding:0 8px;';
+
+            const avatar = document.createElement('div');
+            avatar.style.cssText = 'width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;flex:none;background:#1a3a3a;margin-right:8px;';
+            avatar.textContent = '🤖';
+
+            const msg = document.createElement('div');
+            msg.style.cssText = 'max-width:70%;padding:10px 14px;border-radius:12px;font-size:14px;line-height:1.6;word-break:break-word;background:#1a2a3a;border:1px solid #2a3a4a;border-bottom-left-radius:4px;min-height:20px;';
+            msg.textContent = '▍';
+
+            bubble.appendChild(avatar);
+            bubble.appendChild(msg);
+            container.appendChild(bubble);
+            container.scrollTop = container.scrollHeight;
+
+            msg._bubbleEl = bubble;
+            return msg;
+        }
+
+        function updateAssistantBubble(msgEl, text, isHtml = false) {
+            if (isHtml) {
+                msgEl.innerHTML = text;
+            } else {
+                msgEl.textContent = text;
+            }
+            const container = document.getElementById('chat-messages');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function showRetrievedMemories(memories, insertBeforeEl) {
+            const container = document.getElementById('chat-messages');
+            if (!container) { console.error('[Memory] chat-messages container not found'); return; }
+            console.log('[Memory] showRetrievedMemories called with', memories.length, 'memories');
+
+            const wrapper = document.createElement('div');
+            wrapper.style.cssText = 'margin:4px 8px 8px;padding:0;max-width:90%;';
+
+            const header = document.createElement('div');
+            header.style.cssText = 'padding:8px 14px;border-radius:10px 10px 0 0;background:linear-gradient(135deg,#1a3a5a,#0f3040);border:2px solid #3a7a9a;border-bottom:1px solid #2a5a6a;font-size:13px;color:#7fdbff;font-weight:700;display:flex;align-items:center;gap:8px;user-select:none;cursor:pointer;';
+            header.innerHTML = `<span style="font-size:14px;">▼</span> 🧠 Retrieved <span style="color:#fff;">${memories.length}</span> memories`;
+
+            const panel = document.createElement('div');
+            panel.style.cssText = 'padding:10px 14px;border-radius:0 0 10px 10px;background:linear-gradient(135deg,#0f2027,#1a3a4a);border:2px solid #3a7a9a;border-top:none;font-size:12px;line-height:1.7;';
+
+            const typeColors = {episodic:'#5B9BD5',semantic:'#70AD47',kv:'#FFC000',atomic_fact:'#ED7D31',foresight:'#FF6B6B',profile:'#9B59B6',skill:'#48DBFB',procedural:'#1ABC9C',summary:'#95A5A6',multimodal:'#F5A623'};
+            const typeIcons = {episodic:'📖',semantic:'💡',kv:'🏷️',atomic_fact:'📌',foresight:'🔮',profile:'👤',skill:'🛠️',procedural:'⚙️',summary:'📝',multimodal:'🎨'};
+            memories.forEach(m => {
+                const line = document.createElement('div');
+                line.style.cssText = 'color:#d0d8e0;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.08);';
+                const tc = typeColors[m.type] || '#95A5A6';
+                const icon = typeIcons[m.type] || '📎';
+                const imp = m.importance != null ? m.importance.toFixed(2) : '?';
+                line.innerHTML = `<span style="margin-right:4px;">${icon}</span><span style="color:${tc};font-weight:600;">[${m.type||'?'}]</span> <span style="color:#7f8c8d;font-size:11px;">★${imp}</span> ${m.content.substring(0,80)}${m.content.length>80?'...':''}`;
+                panel.appendChild(line);
+            });
+
+            let expanded = true;
+            header.onclick = () => {
+                expanded = !expanded;
+                panel.style.display = expanded ? 'block' : 'none';
+                header.querySelector('span').textContent = expanded ? '▼' : '▶';
+            };
+
+            wrapper.appendChild(header);
+            wrapper.appendChild(panel);
+
+            if (insertBeforeEl && insertBeforeEl.parentNode === container) {
+                container.insertBefore(wrapper, insertBeforeEl);
+            } else {
+                container.appendChild(wrapper);
+            }
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function appendChatMessage(role, content) {
+            chatMessages.push({ role, content });
+            const container = document.getElementById('chat-messages');
+
+            const isUser = role === 'user';
+            const bubble = document.createElement('div');
+            bubble.style.cssText = `
+                display: flex; justify-content: ${isUser ? 'flex-end' : 'flex-start'};
+                margin-bottom: 12px; padding: 0 8px;
+            `;
+
+            const avatar = document.createElement('div');
+            avatar.style.cssText = `
+                width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center;
+                justify-content: center; font-size: 16px; flex: none;
+                background: ${isUser ? '#2a2a5a' : '#1a3a3a'}; margin-${isUser ? 'left' : 'right'}: 8px;
+            `;
+            avatar.textContent = isUser ? '👤' : '🤖';
+
+            const msg = document.createElement('div');
+            msg.style.cssText = `
+                max-width: 70%; padding: 10px 14px; border-radius: 12px; font-size: 14px;
+                line-height: 1.6; word-break: break-word;
+                background: ${isUser ? '#2a2a5a' : '#1a2a3a'};
+                border: 1px solid ${isUser ? '#3a3a6a' : '#2a3a4a'};
+                ${isUser ? 'border-bottom-right-radius: 4px;' : 'border-bottom-left-radius: 4px;'}
+            `;
+            msg.textContent = content;
+
+            if (isUser) {
+                bubble.appendChild(msg);
+                bubble.appendChild(avatar);
+            } else {
+                bubble.appendChild(avatar);
+                bubble.appendChild(msg);
+            }
+
+            container.appendChild(bubble);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function appendSystemMessage(content) {
+            const container = document.getElementById('chat-messages');
+            const msg = document.createElement('div');
+            msg.className = 'system-msg';
+            msg.style.cssText = 'text-align:center;color:#666;font-size:12px;padding:4px;margin-bottom:8px;';
+            msg.textContent = content;
+            container.appendChild(msg);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function removeLastSystemMessage() {
+            const container = document.getElementById('chat-messages');
+            const last = container.querySelector('.system-msg:last-of-type');
+            if (last) last.remove();
+        }
+
+        async function resetChat() {
+            try {
+                await fetch(`${API}/api/chat/reset/${USER_ID}`, { method: 'POST' });
+                chatMessages = [];
+                const container = document.getElementById('chat-messages');
+                container.innerHTML = `
+                    <div style="text-align:center;color:#666;padding:40px 20px;">
+                        👋 New conversation started!<br>I'll continue to remember what you've told me before.
+                    </div>
+                `;
+                showToast('🔄 Chat reset');
+            } catch (e) {
+                showToast('❌ Reset failed');
+            }
+        }
+
+        async function loadSkills() {
+            try {
+                const res = await fetch(`${API}/api/skill/list/${USER_ID}`);
+                const data = await res.json();
+                const container = document.getElementById('skills-result');
+
+                if (data.success && data.data && data.data.length > 0) {
+                    container.innerHTML = data.data.map(s => {
+                        const maturity = (s.maturity_score * 100).toFixed(0);
+                        const maturityColor = s.maturity_score >= 0.7 ? '#4ECDC4' : s.maturity_score >= 0.4 ? '#FFE66D' : '#FF6B6B';
+                        return `
+                            <div class="companion-card" style="border-left:3px solid #E67E22;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;">
+                                    <div class="scenario-name" style="color:#E67E22;">🔧 ${s.name}</div>
+                                    <span style="font-size:11px;color:${maturityColor};">Maturity: ${maturity}%</span>
+                                </div>
+                                <div class="scenario-desc">${s.description || ''}</div>
+                                ${s.content ? `<div class="message-box" style="border-left-color:#E67E22;font-size:12px;max-height:120px;overflow-y:auto;">${s.content}</div>` : ''}
+                                <div class="context-info">🎯 Confidence: ${((s.confidence || 0.5) * 100).toFixed(0)}% | 📊 Used: ${s.usage_count || 0} times</div>
+                            </div>
+                        `;
+                    }).join('');
+                } else {
+                    container.innerHTML = '<div class="companion-placeholder">No skill data yet. Skills are auto-extracted from successful complex tasks.</div>';
+                }
+            } catch (e) {
+                showToast('❌ Failed to load skills: ' + e.message);
+            }
+        }
+
+        async function loadStackHeap() {
+            try {
+                const res = await fetch(`${API}/api/chat/context-viz/${USER_ID}`);
+                const data = await res.json();
+                if (!data.success) { showToast('❌ Load failed'); return; }
+
+                const d = data.data;
+                const container = document.getElementById('stackheap-result');
+                const statusEl = document.getElementById('sh-status');
+                statusEl.textContent = `Frames: ${d.stack.length} | Notes: ${d.heap.total_items} | Turns: ${d.turn_counter}/${d.extraction_config.max_turns}`;
+
+                const currentFrame = d.stack.find(f => f.is_current);
+                const extractedBadge = currentFrame?.memory_extracted
+                    ? '<span style="background:#4ECDC4;color:#000;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:bold;">✅ Extracted</span>'
+                    : '<span style="background:#FFE66D22;color:#FFE66D;padding:2px 8px;border-radius:10px;font-size:10px;">⏳ Pending</span>';
+
+                let html = '';
+
+                html += `<div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
+                    <div style="background:#1a2a3a;border:1px solid #2a3a4a;border-radius:8px;padding:8px 14px;font-size:12px;">
+                        📐 Max Context <b style="color:#4ECDC4;">${(d.context_config.max_tokens/1000).toFixed(0)}K</b> tokens
+                    </div>
+                    <div style="background:#1a2a3a;border:1px solid #2a3a4a;border-radius:8px;padding:8px 14px;font-size:12px;">
+                        🔄 Extraction Interval <b style="color:#FFE66D;">${d.extraction_config.min_turns}-${d.extraction_config.max_turns}</b> turns
+                    </div>
+                    <div style="background:#1a2a3a;border:1px solid #2a3a4a;border-radius:8px;padding:8px 14px;font-size:12px;">
+                        📊 Recent Retained <b style="color:#FF6B6B;">${d.context_config.min_recent_messages}</b> messages
+                    </div>
+                    <div style="background:#1a2a3a;border:1px solid #2a3a4a;border-radius:8px;padding:8px 14px;font-size:12px;">
+                        🧠 Extraction Status ${extractedBadge}
+                    </div>
+                    <div style="background:#1a2a3a;border:1px solid #2a3a4a;border-radius:8px;padding:8px 14px;font-size:12px;">
+                        💾 Total Memories <b style="color:#9B59B6;">${d.total_memories || 0}</b>
+                    </div>
+                </div>`;
+
+                // ── Two-column layout ──
+                html += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">`;
+
+                // ── Stack Column ──
+                html += `<div>
+                    <h3 style="color:#4ECDC4;margin-bottom:12px;font-size:15px;">📚 Stack Conversation Frames</h3>`;
+
+                if (d.stack.length === 0) {
+                    html += `<div style="background:#1a2a3a;border:1px solid #2a3a4a;border-radius:8px;padding:20px;text-align:center;color:#666;">
+                        No conversation frames yet. Start a conversation to auto-create.
+                    </div>`;
+                } else {
+                    // Render stack from bottom (oldest) to top (newest)
+                    for (let i = d.stack.length - 1; i >= 0; i--) {
+                        const f = d.stack[i];
+                        const isCurrent = f.is_current;
+                        const borderColor = isCurrent ? '#4ECDC4' : '#34495E';
+                        const bg = isCurrent ? '#1a3a3a' : '#1a2a3a';
+                        const badge = isCurrent
+                            ? '<span style="background:#4ECDC4;color:#000;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:bold;">Current</span>'
+                            : '<span style="background:#34495E;color:#888;padding:2px 8px;border-radius:10px;font-size:10px;">Archived</span>';
+
+                        html += `<div style="background:${bg};border:2px solid ${borderColor};border-radius:10px;padding:14px;margin-bottom:10px;
+                            ${isCurrent ? 'box-shadow:0 0 15px rgba(78,205,196,0.15);' : ''}">`;
+
+                        // Header
+                        html += `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                            <div style="font-weight:bold;color:${isCurrent ? '#4ECDC4' : '#888'};font-size:14px;">
+                                ${isCurrent ? '📍' : '📁'} ${f.topic}
+                            </div>
+                            ${badge}
+                        </div>`;
+
+                        // Meta
+                        html += `<div style="display:flex;gap:10px;font-size:11px;color:#666;margin-bottom:8px;">
+                            <span>💬 ${f.message_count} messages</span>
+                            <span>📏 ~${f.token_estimate} tokens</span>
+                            ${f.memory_extracted ? '<span style="color:#4ECDC4;">🧠 Extracted</span>' : ''}
+                        </div>`;
+
+                        // Summary (for archived frames)
+                        if (!isCurrent && f.summary) {
+                            html += `<div style="background:#0d1b2a;border-radius:6px;padding:8px 10px;font-size:12px;color:#aaa;margin-bottom:8px;
+                                border-left:3px solid #34495E;">
+                                📝 ${f.summary}
+                            </div>`;
+                        }
+
+                        // Messages preview
+                        if (f.messages && f.messages.length > 0) {
+                            html += `<div style="max-height:${isCurrent ? '200' : '100'}px;overflow-y:auto;">`;
+                            for (const m of f.messages) {
+                                const isUser = m.role === 'user';
+                                const roleIcon = isUser ? '👤' : '🤖';
+                                const roleColor = isUser ? '#FF6B6B' : '#4ECDC4';
+                                html += `<div style="display:flex;gap:6px;margin-bottom:4px;font-size:12px;">
+                                    <span style="color:${roleColor};">${roleIcon}</span>
+                                    <span style="color:#aaa;word-break:break-all;">${m.content}${m.content.length >= 80 ? '...' : ''}</span>
+                                </div>`;
+                            }
+                            html += `</div>`;
+                        }
+
+                        html += `</div>`;
+                    }
+                }
+
+                html += `</div>`; // end stack column
+
+                // ── Heap Column ──
+                html += `<div>
+                    <h3 style="color:#E67E22;margin-bottom:12px;font-size:15px;">🗂️ Heap Persistent Notes</h3>`;
+
+                const sections = d.heap.sections;
+                const sectionOrder = ['user_profile', 'active_topics', 'recent_events', 'emotional_state', 'pending_items'];
+                const sectionColors = {
+                    'user_profile': '#9B59B6',
+                    'active_topics': '#4ECDC4',
+                    'recent_events': '#E67E22',
+                    'emotional_state': '#FF6B6B',
+                    'pending_items': '#FFE66D',
+                };
+
+                for (const key of sectionOrder) {
+                    const sec = sections[key];
+                    if (!sec) continue;
+                    const color = sectionColors[key] || '#888';
+
+                    html += `<div style="background:#1a2a3a;border:1px solid #2a3a4a;border-radius:10px;padding:14px;margin-bottom:10px;
+                        border-left:3px solid ${color};">`;
+
+                    html += `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                        <div style="font-weight:bold;color:${color};font-size:14px;">
+                            ${sec.icon} ${sec.name}
+                        </div>
+                        <span style="background:${color}22;color:${color};padding:2px 8px;border-radius:10px;font-size:11px;">
+                            ${sec.count}
+                        </span>
+                    </div>`;
+
+                    if (sec.items && sec.items.length > 0) {
+                        for (const item of sec.items) {
+                            html += `<div style="background:#0d1b2a;border-radius:6px;padding:8px 10px;margin-bottom:4px;font-size:12px;color:#ccc;">
+                                • ${item}
+                            </div>`;
+                        }
+                    } else {
+                        html += `<div style="font-size:12px;color:#555;text-align:center;padding:8px;">No data</div>`;
+                    }
+
+                    html += `</div>`;
+                }
+
+                html += `</div>`; // end heap column
+                html += `</div>`; // end two-column grid
+
+                // ── Extraction Progress ──
+                const turnCounter = d.turn_counter;
+                const maxTurns = d.extraction_config.max_turns;
+                const progress = Math.min(100, (turnCounter / maxTurns) * 100);
+                const progressColor = progress > 80 ? '#FF6B6B' : progress > 50 ? '#FFE66D' : '#4ECDC4';
+
+                html += `<div style="margin-top:20px;background:#1a2a3a;border:1px solid #2a3a4a;border-radius:10px;padding:14px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                        <span style="font-size:13px;color:#aaa;">🧠 Memory Extraction Progress</span>
+                        <span style="font-size:12px;color:${progressColor};">${turnCounter} / ${maxTurns} turns</span>
+                    </div>
+                    <div style="background:#0d1b2a;border-radius:6px;height:8px;overflow:hidden;">
+                        <div style="background:${progressColor};height:100%;width:${progress}%;border-radius:6px;transition:width 0.3s;"></div>
+                    </div>
+                    <div style="font-size:11px;color:#555;margin-top:6px;">
+                        Forced extraction at ${d.extraction_config.max_turns} turns | Early extraction at ${d.extraction_config.min_turns} turns when high-importance signal detected
+                    </div>
+                </div>`;
+
+                container.innerHTML = html;
+            } catch (e) {
+                showToast('❌ Failed to load context: ' + e.message);
+            }
+        }
+
+        async function runStats() {
+            const statusEl = document.getElementById('eval-status');
+            statusEl.textContent = '⏳ Loading statistics...';
+            try {
+                const resp = await fetch('/api/stats/default_user');
+                const data = await resp.json();
+                const overview = document.getElementById('stats-overview');
+                overview.style.display = 'block';
+
+                document.getElementById('stat-total').textContent = data.total_memories || 0;
+                document.getElementById('stat-users').textContent = data.total_users || 1;
+                document.getElementById('stat-episodic').textContent = data.layer_counts?.episodic || 0;
+                document.getElementById('stat-semantic').textContent = (data.layer_counts?.semantic || 0);
+                document.getElementById('stat-foresight').textContent = data.type_counts?.foresight || 0;
+                document.getElementById('stat-skill').textContent = data.type_counts?.skill || 0;
+
+                const typeNames = {
+                    episodic: 'Episodic', atomic_fact: 'Fact', profile: 'Profile', skill: 'Skill',
+                    foresight: 'Foresight', procedural: 'Procedural', kv: 'KV', summary: 'Summary'
+                };
+                const typeColors = {
+                    episodic: '#FF6B6B', atomic_fact: '#4ECDC4', profile: '#FFE66D',
+                    skill: '#9B59B6', foresight: '#A8E6CF', procedural: '#74b9ff',
+                    kv: '#fd79a8', summary: '#ffeaa7'
+                };
+                const tc = data.type_counts || {};
+                const labels = Object.keys(tc).map(k => typeNames[k] || k);
+                const values = Object.values(tc);
+                const colors = Object.keys(tc).map(k => typeColors[k] || '#888');
+
+                const canvas = document.getElementById('stats-type-chart');
+                if (canvas) {
+                    new Chart(canvas, {
+                        type: 'doughnut',
+                        data: { labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 0 }] },
+                        options: {
+                            responsive: true,
+                            plugins: {
+                                legend: { position: 'right', labels: { color: '#aaa', font: { size: 11 } } }
+                            }
+                        }
+                    });
+                }
+
+                try {
+                    const lmeResp = await fetch('/data/longmemeval/official_eval_results.json');
+                    if (lmeResp.ok) {
+                        const lmeData = await lmeResp.json();
+                        let html = '<table style="width:100%;font-size:12px;border-collapse:collapse;">';
+                        html += '<tr style="color:#888;border-bottom:1px solid #333;"><th style="text-align:left;padding:4px;">Method</th><th style="padding:4px;">Overall</th><th style="padding:4px;">SS-User</th><th style="padding:4px;">SS-Assist</th><th style="padding:4px;">SS-Pref</th><th style="padding:4px;">Know-Upd</th><th style="padding:4px;">Temp-Reason</th><th style="padding:4px;">Multi-Sess</th></tr>';
+                        for (const [method, result] of Object.entries(lmeData)) {
+                            const qa = result.qa;
+                            const isBest = qa.overall_accuracy >= Math.max(...Object.values(lmeData).map(r => r.qa.overall_accuracy));
+                            const style = isBest ? 'color:#43e97b;font-weight:bold;' : 'color:#ddd;';
+                            html += `<tr style="${style}border-bottom:1px solid #222;">`;
+                            html += `<td style="padding:4px;">${method}</td>`;
+                            html += `<td style="padding:4px;text-align:center;">${qa.overall_accuracy}</td>`;
+                            const pta = qa.per_type_accuracy || {};
+                            for (const qt of ['single-session-user', 'single-session-assistant', 'single-session-preference', 'knowledge-update', 'temporal-reasoning', 'multi-session']) {
+                                html += `<td style="padding:4px;text-align:center;">${pta[qt] ?? '-'}</td>`;
+                            }
+                            html += '</tr>';
+                        }
+                        html += '</table>';
+                        document.getElementById('lme-results').innerHTML = html;
+                    }
+                } catch (e) { console.log('LME results not available'); }
+
+                statusEl.textContent = '✅ Statistics loaded';
+            } catch (e) {
+                statusEl.textContent = '❌ Load failed: ' + e.message;
+            }
+        }
+
+        async function runRetrievalEval() {
+            const statusEl = document.getElementById('eval-status');
+            const resultEl = document.getElementById('eval-result');
+            statusEl.textContent = '⏳ Running retrieval evaluation...';
+            resultEl.innerHTML = '<div style="text-align:center;color:#888;padding:40px;">⏳ Running retrieval benchmark, please wait...</div>';
+
+            try {
+                const res = await fetch(`${API}/api/eval/retrieval`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({user_id: USER_ID, methods: ['bm25_only', 'hybrid_vaf', 'hybrid_rrf', 'agentic_full']}),
+                });
+                const data = await res.json();
+                if (!data.success) { showToast('❌ Evaluation failed'); return; }
+
+                const d = data.data;
+                let html = '<h3 style="color:#e0e0e0;margin-bottom:12px;">🔍 Retrieval Evaluation Results</h3>';
+
+                html += '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;">';
+                html += '<tr style="border-bottom:2px solid #333;"><th style="text-align:left;padding:8px;color:#aaa;">Method</th><th style="text-align:center;padding:8px;color:#aaa;">P@1</th><th style="text-align:center;padding:8px;color:#aaa;">P@3</th><th style="text-align:center;padding:8px;color:#aaa;">P@5</th><th style="text-align:center;padding:8px;color:#aaa;">R@5</th><th style="text-align:center;padding:8px;color:#aaa;">MRR</th><th style="text-align:center;padding:8px;color:#aaa;">NDCG@5</th><th style="text-align:center;padding:8px;color:#aaa;">Latency</th></tr>';
+
+                const methods = d.methods;
+                for (const [name, m] of Object.entries(methods)) {
+                    const isBest = name === d.comparison.best_mrr.method;
+                    const rowBg = isBest ? 'background:rgba(78,205,196,0.1);' : '';
+                    html += `<tr style="border-bottom:1px solid #222;${rowBg}">`;
+                    html += `<td style="padding:8px;color:${isBest ? '#4ECDC4' : '#e0e0e0'};font-weight:${isBest ? 'bold' : 'normal'};">${name}${isBest ? ' ⭐' : ''}</td>`;
+                    html += `<td style="text-align:center;padding:8px;">${(m.precision_at_k[1] * 100).toFixed(1)}%</td>`;
+                    html += `<td style="text-align:center;padding:8px;">${(m.precision_at_k[3] * 100).toFixed(1)}%</td>`;
+                    html += `<td style="text-align:center;padding:8px;">${(m.precision_at_k[5] * 100).toFixed(1)}%</td>`;
+                    html += `<td style="text-align:center;padding:8px;">${(m.recall_at_k[5] * 100).toFixed(1)}%</td>`;
+                    html += `<td style="text-align:center;padding:8px;color:#FFE66D;font-weight:bold;">${m.mrr.toFixed(4)}</td>`;
+                    html += `<td style="text-align:center;padding:8px;">${m.ndcg_at_k[5].toFixed(4)}</td>`;
+                    html += `<td style="text-align:center;padding:8px;">${m.avg_latency_ms.toFixed(0)}ms</td>`;
+                    html += '</tr>';
+                }
+                html += '</table></div>';
+
+                html += `<div style="margin-top:16px;display:flex;gap:16px;flex-wrap:wrap;">
+                    <div style="background:#1a2a3a;border:1px solid #2a3a4a;border-radius:8px;padding:10px 16px;font-size:12px;">
+                        ⭐ Best MRR: <b style="color:#4ECDC4;">${d.comparison.best_mrr.method}</b> (${d.comparison.best_mrr.value.toFixed(4)})
+                    </div>
+                    <div style="background:#1a2a3a;border:1px solid #2a3a4a;border-radius:8px;padding:10px 16px;font-size:12px;">
+                        🚀 Fastest: <b style="color:#FFE66D;">${d.comparison.fastest.method}</b> (${d.comparison.fastest.value.toFixed(0)}ms)
+                    </div>
+                    <div style="background:#1a2a3a;border:1px solid #2a3a4a;border-radius:8px;padding:10px 16px;font-size:12px;">
+                        📊 Queries: <b>${d.benchmark_info.total_queries}</b> | Types: <b>${d.benchmark_info.query_types.join(', ')}</b>
+                    </div>
+                </div>`;
+
+                resultEl.innerHTML = html;
+                document.getElementById('eval-curves').style.display = 'none';
+                statusEl.textContent = '✅ Retrieval evaluation complete';
+            } catch (e) {
+                showToast('❌ Retrieval evaluation failed: ' + e.message);
+                statusEl.textContent = '❌ Failed';
+            }
+        }
+
+        async function runForgettingEval() {
+            const statusEl = document.getElementById('eval-status');
+            const resultEl = document.getElementById('eval-result');
+            statusEl.textContent = '⏳ Running forgetting curve simulation...';
+            resultEl.innerHTML = '<div style="text-align:center;color:#888;padding:40px;">⏳ Simulating 180-day forgetting curves...</div>';
+
+            try {
+                const res = await fetch(`${API}/api/eval/forgetting`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({days: 180, memory_count: 20}),
+                });
+                const data = await res.json();
+                if (!data.success) { showToast('❌ Evaluation failed'); return; }
+
+                const d = data.data;
+                let html = '<h3 style="color:#e0e0e0;margin-bottom:12px;">📈 Forgetting Curve Comparison</h3>';
+
+                html += '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;">';
+                html += '<tr style="border-bottom:2px solid #333;"><th style="text-align:left;padding:8px;color:#aaa;">Mode</th><th style="text-align:center;padding:8px;color:#aaa;">30d Retention</th><th style="text-align:center;padding:8px;color:#aaa;">90d Retention</th><th style="text-align:center;padding:8px;color:#aaa;">180d Retention</th><th style="text-align:center;padding:8px;color:#aaa;">Half-life</th></tr>';
+
+                const colors = {exp: '#FF6B6B', exp_add: '#4ECDC4', exp_only_time: '#FFE66D', ebbinghaus: '#A8E6CF'};
+                for (const [mode, m] of Object.entries(d.mode_comparison)) {
+                    const isBest180 = mode === d.analysis.best_long_term_180d.mode;
+                    const rowBg = isBest180 ? 'background:rgba(78,205,196,0.1);' : '';
+                    html += `<tr style="border-bottom:1px solid #222;${rowBg}">`;
+                    html += `<td style="padding:8px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${colors[mode] || '#888'};margin-right:6px;"></span><b style="color:${colors[mode] || '#e0e0e0'}">${mode}</b></td>`;
+                    html += `<td style="text-align:center;padding:8px;">${(m.avg_retention_30d * 100).toFixed(1)}%</td>`;
+                    html += `<td style="text-align:center;padding:8px;">${(m.avg_retention_90d * 100).toFixed(1)}%</td>`;
+                    html += `<td style="text-align:center;padding:8px;color:#4ECDC4;font-weight:bold;">${(m.avg_retention_180d * 100).toFixed(1)}%</td>`;
+                    html += `<td style="text-align:center;padding:8px;">${m.half_life_days.toFixed(1)} days</td>`;
+                    html += '</tr>';
+                }
+                html += '</table></div>';
+
+                html += `<div style="margin-top:16px;display:flex;gap:16px;flex-wrap:wrap;">
+                    <div style="background:#1a2a3a;border:1px solid #2a3a4a;border-radius:8px;padding:10px 16px;font-size:12px;">
+                        🏆 Best 180d: <b style="color:#4ECDC4;">${d.analysis.best_long_term_180d.mode}</b> (${(d.analysis.best_long_term_180d.retention * 100).toFixed(1)}%)
+                    </div>
+                    <div style="background:#1a2a3a;border:1px solid #2a3a4a;border-radius:8px;padding:10px 16px;font-size:12px;">
+                        ⏱️ Half-life ranking: ${d.analysis.half_life_ranking.map(x => x[0]).join(' > ')}
+                    </div>
+                </div>`;
+
+                resultEl.innerHTML = html;
+
+                const curvesDiv = document.getElementById('eval-curves');
+                curvesDiv.style.display = 'block';
+                drawForgettingCurves(d.curve_data, colors);
+
+                statusEl.textContent = '✅ Forgetting curve simulation complete';
+            } catch (e) {
+                showToast('❌ Forgetting evaluation failed: ' + e.message);
+                statusEl.textContent = '❌ Failed';
+            }
+        }
+
+        function drawForgettingCurves(curveData, colors) {
+            const canvas = document.getElementById('forgetting-chart');
+            const ctx = canvas.getContext('2d');
+            const W = canvas.width, H = canvas.height;
+            const pad = {top: 30, right: 20, bottom: 40, left: 60};
+            const plotW = W - pad.left - pad.right;
+            const plotH = H - pad.top - pad.bottom;
+
+            ctx.clearRect(0, 0, W, H);
+
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(pad.left, pad.top);
+            ctx.lineTo(pad.left, pad.top + plotH);
+            ctx.lineTo(pad.left + plotW, pad.top + plotH);
+            ctx.stroke();
+
+            ctx.fillStyle = '#888';
+            ctx.font = '11px sans-serif';
+            ctx.textAlign = 'center';
+            for (let d = 0; d <= 180; d += 30) {
+                const x = pad.left + (d / 180) * plotW;
+                ctx.fillText(d + 'd', x, pad.top + plotH + 20);
+                ctx.strokeStyle = '#222';
+                ctx.beginPath();
+                ctx.moveTo(x, pad.top);
+                ctx.lineTo(x, pad.top + plotH);
+                ctx.stroke();
+            }
+
+            ctx.textAlign = 'right';
+            for (let s = 0; s <= 1; s += 0.2) {
+                const y = pad.top + plotH - s * plotH;
+                ctx.fillText(s.toFixed(1), pad.left - 8, y + 4);
+                ctx.strokeStyle = '#222';
+                ctx.beginPath();
+                ctx.moveTo(pad.left, y);
+                ctx.lineTo(pad.left + plotW, y);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = '#aaa';
+            ctx.font = '12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Days', pad.left + plotW / 2, H - 5);
+            ctx.save();
+            ctx.translate(15, pad.top + plotH / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('Retention Score', 0, 0);
+            ctx.restore();
+
+            for (const [mode, points] of Object.entries(curveData)) {
+                const color = colors[mode] || '#888';
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                let started = false;
+                for (const p of points) {
+                    const x = pad.left + (p.day / 180) * plotW;
+                    const y = pad.top + plotH - Math.min(Math.max(p.score, 0), 2) / 2 * plotH;
+                    if (!started) { ctx.moveTo(x, y); started = true; }
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+
+                const lastP = points[points.length - 1];
+                const lx = pad.left + (lastP.day / 180) * plotW;
+                const ly = pad.top + plotH - Math.min(Math.max(lastP.score, 0), 2) / 2 * plotH;
+                ctx.fillStyle = color;
+                ctx.font = 'bold 11px sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText(mode, lx + 5, ly + 4);
+            }
+        }
+
+        async function runInhibitionEval() {
+            const statusEl = document.getElementById('eval-status');
+            const resultEl = document.getElementById('eval-result');
+            statusEl.textContent = '⏳ Running competitive inhibition verification...';
+
+            try {
+                const res = await fetch(`${API}/api/eval/inhibition`, {method: 'POST'});
+                const data = await res.json();
+                if (!data.success) { showToast('❌ Evaluation failed'); return; }
+
+                const d = data.data;
+                let html = '<h3 style="color:#e0e0e0;margin-bottom:12px;">⚡ Competitive Inhibition Verification</h3>';
+
+                html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">';
+
+                html += '<div><h4 style="color:#FF6B6B;margin-bottom:8px;">Before Inhibition</h4>';
+                html += '<table style="width:100%;border-collapse:collapse;font-size:12px;">';
+                html += '<tr style="border-bottom:1px solid #333;"><th style="text-align:left;padding:6px;color:#aaa;">ID</th><th style="text-align:left;padding:6px;color:#aaa;">Content</th><th style="text-align:center;padding:6px;color:#aaa;">Score</th></tr>';
+                for (const s of d.before_inhibition) {
+                    html += `<tr style="border-bottom:1px solid #222;"><td style="padding:6px;">${s.id}</td><td style="padding:6px;">${s.content}</td><td style="text-align:center;padding:6px;">${s.score.toFixed(4)}</td></tr>`;
+                }
+                html += '</table></div>';
+
+                html += '<div><h4 style="color:#4ECDC4;margin-bottom:8px;">After Inhibition</h4>';
+                html += '<table style="width:100%;border-collapse:collapse;font-size:12px;">';
+                html += '<tr style="border-bottom:1px solid #333;"><th style="text-align:left;padding:6px;color:#aaa;">ID</th><th style="text-align:center;padding:6px;color:#aaa;">Score</th><th style="text-align:center;padding:6px;color:#aaa;">Inhibited</th></tr>';
+                for (const s of d.after_inhibition) {
+                    const color = s.inhibited ? '#FF6B6B' : '#4ECDC4';
+                    html += `<tr style="border-bottom:1px solid #222;"><td style="padding:6px;">${s.id}</td><td style="text-align:center;padding:6px;color:${color};">${s.score.toFixed(4)}</td><td style="text-align:center;padding:6px;">${s.inhibited ? '🔻 Yes' : '✅ No'}</td></tr>`;
+                }
+                html += '</table></div>';
+
+                html += '</div>';
+
+                html += `<div style="margin-top:16px;background:#1a2a3a;border:1px solid #2a3a4a;border-radius:8px;padding:12px;font-size:12px;color:#aaa;">
+                    ${d.analysis.expected_behavior}<br>
+                    Similar memories detected: <b style="color:#FFE66D;">${d.analysis.similar_memories_detected}</b> | Inhibition factor: <b>${d.analysis.inhibition_factor}</b>
+                </div>`;
+
+                resultEl.innerHTML = html;
+                document.getElementById('eval-curves').style.display = 'none';
+                statusEl.textContent = '✅ Competitive inhibition verification complete';
+            } catch (e) {
+                showToast('❌ Inhibition evaluation failed: ' + e.message);
+                statusEl.textContent = '❌ Failed';
+            }
+        }
+
+        async function runQualityEval() {
+            const statusEl = document.getElementById('eval-status');
+            const resultEl = document.getElementById('eval-result');
+            statusEl.textContent = '⏳ Running memory quality evaluation...';
+
+            try {
+                const res = await fetch(`${API}/api/eval/quality`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({user_id: USER_ID}),
+                });
+                const data = await res.json();
+                if (!data.success) { showToast('❌ Evaluation failed'); return; }
+
+                const d = data.data;
+                let html = '<h3 style="color:#e0e0e0;margin-bottom:12px;">🎯 Memory Quality Evaluation</h3>';
+
+                const overallColor = d.overall_score >= 0.7 ? '#4ECDC4' : d.overall_score >= 0.4 ? '#FFE66D' : '#FF6B6B';
+                html += `<div style="background:#1a2a3a;border:2px solid ${overallColor};border-radius:12px;padding:16px;margin-bottom:16px;text-align:center;">
+                    <div style="font-size:36px;font-weight:bold;color:${overallColor};">${(d.overall_score * 100).toFixed(1)}%</div>
+                    <div style="color:#888;font-size:13px;">Overall Score (Coverage×0.4 + Relevance×0.6)</div>
+                </div>`;
+
+                html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">';
+
+                html += `<div><h4 style="color:#4ECDC4;margin-bottom:8px;">📋 Category Coverage (${d.coverage.covered_categories}/${d.coverage.total_categories})</h4>`;
+                html += '<div style="font-size:12px;">';
+                for (const [cat, info] of Object.entries(d.coverage.details)) {
+                    const icon = info.covered ? '✅' : (info.importance === 'critical' ? '🔴' : info.importance === 'high' ? '🟡' : '⚪');
+                    html += `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #1a2a3a;">
+                        <span>${icon} ${cat}</span>
+                        <span style="color:#888;">${info.count} memories</span>
+                    </div>`;
+                }
+                html += '</div></div>';
+
+                html += `<div><h4 style="color:#FFE66D;margin-bottom:8px;">🔍 Context Quality (avg relevance: ${(d.context_quality.avg_relevance_score * 100).toFixed(1)}%)</h4>`;
+                html += '<div style="font-size:12px;">';
+                for (const qr of d.context_quality.per_query) {
+                    const relColor = qr.relevance_score >= 0.5 ? '#4ECDC4' : qr.relevance_score >= 0.2 ? '#FFE66D' : '#FF6B6B';
+                    html += `<div style="padding:6px 0;border-bottom:1px solid #1a2a3a;">
+                        <div style="color:#e0e0e0;">${qr.query}</div>
+                        <div style="color:#888;margin-top:2px;">
+                            Relevance: <span style="color:${relColor};">${(qr.relevance_score * 100).toFixed(0)}%</span> |
+                            Injected: ${qr.memories_injected} |
+                            Fences: ${qr.fence_types.join(', ')}
+                        </div>
+                    </div>`;
+                }
+                html += '</div></div>';
+
+                html += '</div>';
+
+                html += '<div style="margin-top:16px;">';
+                for (const rec of d.recommendations) {
+                    html += `<div style="background:#1a2a3a;border:1px solid #2a3a4a;border-radius:8px;padding:10px 14px;margin-bottom:8px;font-size:12px;color:#aaa;">${rec}</div>`;
+                }
+                html += '</div>';
+
+                resultEl.innerHTML = html;
+                document.getElementById('eval-curves').style.display = 'none';
+                statusEl.textContent = '✅ Memory quality evaluation complete';
+            } catch (e) {
+                showToast('❌ Quality evaluation failed: ' + e.message);
+                statusEl.textContent = '❌ Failed';
+            }
+        }
+
+        async function runLongMemEval() {
+            const statusEl = document.getElementById('eval-status');
+            const resultEl = document.getElementById('eval-result');
+            statusEl.textContent = '⏳ Running LongMemEval benchmark (loading + evaluating, please wait)...';
+            resultEl.innerHTML = '<div style="text-align:center;color:#888;padding:40px;">⏳ Loading LongMemEval data and running evaluation, this may take a few minutes...</div>';
+
+            try {
+                const res = await fetch(`${API}/api/eval/longmemeval`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({max_instances: 20, top_k: 10, methods: ['bm25_only', 'hybrid_vaf', 'agentic']}),
+                });
+                const data = await res.json();
+                if (!data.success) { showToast('❌ Evaluation failed'); return; }
+
+                const d = data.data;
+                const load = d.load;
+                const eval_ = d.eval;
+
+                let html = '<h3 style="color:#e0e0e0;margin-bottom:12px;">🏆 LongMemEval Benchmark Results</h3>';
+
+                html += `<div style="background:#1a2a3a;border:1px solid #2a3a4a;border-radius:8px;padding:12px;margin-bottom:16px;font-size:12px;color:#aaa;">
+                    📊 Data: ${load.total_instances} instances | ${load.total_stored} memories stored | ${load.total_facts} facts extracted
+                </div>`;
+
+                html += '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;">';
+                html += '<tr style="border-bottom:2px solid #333;"><th style="text-align:left;padding:8px;color:#aaa;">Method</th><th style="text-align:center;padding:8px;color:#aaa;">Accuracy</th><th style="text-align:center;padding:8px;color:#aaa;">MRR</th><th style="text-align:center;padding:8px;color:#aaa;">Hits</th><th style="text-align:center;padding:8px;color:#aaa;">Latency</th></tr>';
+
+                const methodColors = {'bm25_only': '#FF6B6B', 'hybrid_vaf': '#FFE66D', 'agentic': '#4ECDC4', 'hybrid_rrf': '#A8E6CF'};
+                for (const [method, m] of Object.entries(eval_.methods)) {
+                    const isBest = eval_.comparison && method === eval_.comparison.best_accuracy?.method;
+                    const rowBg = isBest ? 'background:rgba(78,205,196,0.1);' : '';
+                    const color = methodColors[method] || '#e0e0e0';
+                    html += `<tr style="border-bottom:1px solid #222;${rowBg}">`;
+                    html += `<td style="padding:8px;color:${color};font-weight:bold;">${method}${isBest ? ' ⭐' : ''}</td>`;
+                    html += `<td style="text-align:center;padding:8px;font-weight:bold;color:${m.accuracy >= 0.5 ? '#4ECDC4' : m.accuracy >= 0.2 ? '#FFE66D' : '#FF6B6B'};">${(m.accuracy * 100).toFixed(1)}%</td>`;
+                    html += `<td style="text-align:center;padding:8px;">${m.mrr.toFixed(4)}</td>`;
+                    html += `<td style="text-align:center;padding:8px;">${m.hits}/${m.total}</td>`;
+                    html += `<td style="text-align:center;padding:8px;">${m.avg_latency_ms.toFixed(0)}ms</td>`;
+                    html += '</tr>';
+                }
+                html += '</table></div>';
+
+                const firstMethod = Object.values(eval_.methods)[0];
+                if (firstMethod && firstMethod.per_type_accuracy) {
+                    html += '<h4 style="color:#aaa;margin:16px 0 8px;">📋 Per-Type Accuracy</h4>';
+                    html += '<div style="display:flex;gap:10px;flex-wrap:wrap;">';
+                    for (const [qt, acc] of Object.entries(firstMethod.per_type_accuracy)) {
+                        const color = acc >= 0.5 ? '#4ECDC4' : acc >= 0.2 ? '#FFE66D' : '#FF6B6B';
+                        html += `<div style="background:#1a2a3a;border:1px solid #2a3a4a;border-radius:8px;padding:8px 14px;font-size:12px;">
+                            <span style="color:#888;">${qt.replace(/_/g, ' ')}</span><br>
+                            <b style="color:${color};">${(acc * 100).toFixed(1)}%</b>
+                        </div>`;
+                    }
+                    html += '</div>';
+                }
+
+                if (eval_.comparison && eval_.comparison.method_ranking) {
+                    html += `<div style="margin-top:16px;background:#1a2a3a;border:1px solid #2a3a4a;border-radius:8px;padding:12px;font-size:12px;color:#aaa;">
+                        🏆 Best: <b style="color:#4ECDC4;">${eval_.comparison.best_accuracy.method}</b> (${(eval_.comparison.best_accuracy.value * 100).toFixed(1)}%) |
+                        Ranking: ${eval_.comparison.method_ranking.join(' > ')}
+                    </div>`;
+                }
+
+                resultEl.innerHTML = html;
+                document.getElementById('eval-curves').style.display = 'none';
+                statusEl.textContent = '✅ LongMemEval evaluation complete';
+            } catch (e) {
+                showToast('❌ LongMemEval evaluation failed: ' + e.message);
+                statusEl.textContent = '❌ Failed';
+            }
+        }
+    </script>
+</body>
+</html>
